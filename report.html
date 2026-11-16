@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="static.js"></script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>대리점 덤사용률 월간 보고</title>
+<script src="xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#eef1f5; --paper:#fff; --ink:#16241c; --ink2:#334155; --muted:#64748b; --line:#dbe4ee; --line2:#eef2f7;
+    --appr:#5aa58a; --bar:#6b8fc7; --over:#d03b3b; --ok:#15803d; --sub:#f3f6fa; --head:#1e3a5f;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){ --bg:#0f172a; --paper:#1e293b; --ink:#e2e8f0; --ink2:#cbd5e1; --muted:#94a3b8; --line:#334155; --line2:#273449;
+      --appr:#6cc3a2; --bar:#7fa3dc; --over:#f07070; --ok:#4ade80; --sub:#243247; --head:#0b2544; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+  .bar-top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:var(--head);color:#fff}
+  .bar-top b{font-size:15px;margin-right:6px}
+  .bar-top select,.bar-top button{font-size:14px;padding:7px 10px;border-radius:8px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;cursor:pointer}
+  .bar-top select option{color:#16241c}
+  .bar-top .sp{flex:1}
+  .page{width:210mm;min-height:297mm;margin:16px auto;background:var(--paper);padding:10mm 9mm;box-shadow:0 2px 12px rgba(0,0,0,.08)}
+  h1{font-size:17pt;margin:0 0 1mm;letter-spacing:-.5px}
+  .sub{font-size:8.5pt;color:var(--muted);margin-bottom:3.5mm}
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:2mm;margin-bottom:2.5mm}
+  .kpi{border:1px solid var(--line);border-radius:2.5mm;padding:2.2mm 2.6mm}
+  .kpi span{display:block;font-size:7.2pt;color:var(--muted)}
+  .kpi b{display:block;font-size:12.5pt;margin-top:.5mm;font-variant-numeric:tabular-nums}
+  .kpi i{display:block;font-style:normal;font-size:7pt;color:var(--ink2);margin-top:.3mm}
+  .kpi.alert b{color:var(--over)}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:1.2mm 1.6mm;font-size:7.6pt;border:1px solid var(--line);border-radius:2.5mm;padding:1.8mm 2.6mm;margin-bottom:3mm;font-variant-numeric:tabular-nums}
+  .flow b{font-size:8.4pt} .flow .op{color:var(--muted);font-weight:800} .flow .bad{color:var(--over)}
+  table{width:100%;border-collapse:collapse;font-size:7.4pt;font-variant-numeric:tabular-nums}
+  th{font-size:6.8pt;color:var(--muted);font-weight:700;text-align:right;padding:1.1mm .9mm;border-bottom:1.5px solid var(--ink2);white-space:nowrap;line-height:1.25}
+  td{padding:.7mm .9mm;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap}
+  th.l,td.l{text-align:left}
+  td.rg{color:var(--muted);font-size:7pt}
+  tr.subt td{background:var(--sub);font-weight:800;border-bottom:1px solid var(--line)}
+  tr.tot td{font-weight:800;border-top:1.5px solid var(--ink2);border-bottom:0;font-size:7.8pt}
+  td.nm{max-width:30mm;overflow:hidden;text-overflow:ellipsis}
+  .rate{display:flex;align-items:center;gap:1.4mm;justify-content:flex-end}
+  .rate .v{min-width:9mm;text-align:right}
+  .meter{position:relative;width:24mm;height:2.2mm;background:var(--line2);border-radius:1mm;overflow:hidden}
+  .meter i{position:absolute;top:0;bottom:0}
+  .meter i.a{background:var(--appr)} .meter i.b{background:var(--bar)} .meter i.x{background:var(--over)}
+  .ovr{color:var(--over);font-weight:700}
+  .up{color:var(--over)} .dn{color:var(--ok)}
+  .foot{font-size:6.8pt;color:var(--muted);margin-top:2.5mm;line-height:1.55}
+  .legend{display:flex;flex-wrap:wrap;gap:3.5mm;align-items:center;font-size:7pt;color:var(--muted);margin:0 0 1.2mm}
+  .legend .sw{display:inline-block;width:5mm;height:2mm;border-radius:.6mm;vertical-align:middle;margin-right:1mm}
+  .msg{padding:40px;text-align:center;color:var(--muted)}
+  #tip{position:fixed;pointer-events:none;background:#16241c;color:#fff;font-size:12px;padding:6px 9px;border-radius:6px;display:none;z-index:9;white-space:nowrap}
+  @media screen and (max-width:820px){ .page{width:auto;margin:10px;padding:14px 10px;overflow-x:auto} .kpis{grid-template-columns:repeat(2,1fr)} }
+  @page{size:A4 portrait;margin:0}
+  @media print{
+    body{background:#fff} .bar-top,#tip{display:none!important}
+    .page{margin:0;box-shadow:none;width:210mm;min-height:auto;padding:7mm 7mm 5mm}
+    td{padding:.3mm .8mm} table{font-size:7.1pt} th{padding:.6mm .8mm} .foot{font-size:6.5pt;line-height:1.4}
+    h1{font-size:15pt} .sub{margin-bottom:2.5mm} .kpis{margin-bottom:2mm} .kpi{padding:1.8mm 2.4mm} .kpi b{font-size:11.5pt}
+    .flow{margin-bottom:2.2mm} .foot{margin-top:1.8mm}
+    :root{--paper:#fff;--ink:#16241c;--ink2:#334155;--muted:#64748b;--line:#dbe4ee;--line2:#eef2f7;--appr:#5aa58a;--bar:#6b8fc7;--over:#d03b3b;--ok:#15803d;--sub:#f3f6fa}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+<div class="bar-top">
+  <b>📄 덤사용률 월간 보고</b>
+  <select id="selMonth"></select>
+  <select id="selTo" title="며칠까지"></select>
+  <span class="sp"></span>
+  <button id="btnPrint">🖨 인쇄 · PDF</button>
+  <button id="btnXlsx">📥 엑셀</button>
+</div>
+<div class="page" id="page"><div class="msg">불러오는 중...</div></div>
+<div id="tip"></div>
+
+<script>
+/* 대리점별 덤사용률 한 장 보고서 — 덤 반영 우선순위 기준 (덤사용율 장표 규칙)
+   ① 전체 덤(재고단가) → ② 자체행사 강도 이내 인정분(수기 인정·직접 추가 포함) 제외
+   → ③ 자유한도 = 매출액(매출금액, VAT 포함) × 3.8% → ④ 넘는 금액 = 최종 초과
+   → 변상청구액 = 최종 초과 × (과세 비중 × 1.10 × 1.05 + 면세 비중 × 1.05)
+   자료: 서버 /dum-promo (선택 기간으로 즉석 계산, 사이트에서 수기 조정하면 바로 반영) */
+var RATE = 0.038;
+var REGION_ORDER = ["수도권","강원권","충청권","전라권","경상권","제주권"];
+var REGION_MERGE = {"전남권":"전라권","전북권":"전라권","경북권":"경상권","경남권":"경상권"};
+var TOKEN = localStorage.getItem("dumToken");
+var ROLE = localStorage.getItem("dumRole");
+var MANIFEST = null, LAST = null, PREV_TO = 0;
+
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];}); }
+function k(n){ return Math.round((n||0)/1000).toLocaleString("ko-KR"); }            // 천원
+function pct(n){ return (n==null||!isFinite(n)) ? "-" : (n*100).toFixed(2) + "%"; }
+function pp(n){ return (n==null||!isFinite(n)) ? "-" : ((n>0?"+":"") + (n*100).toFixed(2)); }
+function api(path){ return fetch(path + (path.indexOf("?")<0?"?":"&") + "token=" + encodeURIComponent(TOKEN)).then(function(r){ return r.json(); }); }
+function fail(msg){ document.getElementById("page").innerHTML = "<div class='msg'>" + msg + "</div>"; }
+function two(n){ return (n<10?"0":"") + n; }
+
+if (!TOKEN || !(ROLE === "admin" || ROLE === "manager")){
+  fail("관리자·권역 담당자 로그인이 필요합니다. <a href='./'>덤등록현황</a>에서 로그인한 뒤 ‘📄 월간 보고서’를 눌러주세요.");
+} else {
+  api("/dum-days").then(function(m){
+    if (!m.ok){ fail("로그인이 만료되었습니다. <a href='./'>다시 로그인</a>해주세요."); return; }
+    MANIFEST = m.months || [];
+    var sel = document.getElementById("selMonth");
+    sel.innerHTML = MANIFEST.slice().reverse().map(function(x){
+      return "<option value='" + x.yr + "-" + x.mo + "'>" + x.yr + "년 " + x.mo + "월</option>"; }).join("");
+    sel.addEventListener("change", function(){ fillDays(load); });
+    document.getElementById("selTo").addEventListener("change", load);
+    // 바로가기: /report?ym=2026-09&to=30  (월·며칠까지 지정)
+    var qp = new URLSearchParams(location.search), qym = qp.get("ym"), qto = qp.get("to");
+    if (qym && /^\d{4}-\d{1,2}$/.test(qym)){ var v = +qym.slice(0,4) + "-" + (+qym.slice(5)); if ([].some.call(sel.options, function(o){ return o.value === v; })) sel.value = v; }
+    fillDays(function(){
+      var st = document.getElementById("selTo");
+      if (qto && [].some.call(st.options, function(o){ return o.value === String(+qto); })) st.value = String(+qto);
+      load();
+    });
+  }).catch(function(){ fail("서버에 연결할 수 없습니다"); });
+}
+function curMonth(){ var v = document.getElementById("selMonth").value.split("-"); return {yr:+v[0], mo:+v[1]}; }
+function daysOf(yr, mo){ var x = (MANIFEST||[]).filter(function(m){ return m.yr===yr && m.mo===mo; })[0]; return x ? x.days : []; }
+function fillDays(done){
+  // 날짜 목록 = 원본 사이트 날짜 + K-System 실적이 들어온 날짜까지 (K-System이 원본보다 하루 빠를 때가 있음)
+  var c = curMonth(), ds = daysOf(c.yr, c.mo).slice(), sel = document.getElementById("selTo");
+  var draw = function(){ sel.innerHTML = ds.slice().reverse().map(function(d){ return "<option value='" + d + "'>" + d + "일까지</option>"; }).join(""); if (done) done(); };
+  api("/dum-promo?ym=" + c.yr + "-" + two(c.mo) + "&mode=month").then(function(r){
+    var t = String((r && r.dataThrough) || "");
+    if (t.slice(0, 7) === c.yr + "-" + two(c.mo)){
+      var last = +t.slice(8, 10), max = ds.length ? Math.max.apply(null, ds) : 0;
+      for (var d = max + 1; d <= last; d++) ds.push(d);
+    }
+    draw();
+  }).catch(draw);
+}
+function promo(yr, mo, to){
+  var ym = yr + "-" + two(mo), last = new Date(yr, mo, 0).getDate(), d = Math.min(to, last);
+  return api("/dum-promo?ym=" + ym + "&mode=custom&from=" + ym + "-01&to=" + ym + "-" + two(d)).catch(function(){ return {ok:false}; });
+}
+function load(){
+  var c = curMonth(), to = +document.getElementById("selTo").value || 0;
+  var py = c.mo === 1 ? c.yr - 1 : c.yr, pm = c.mo === 1 ? 12 : c.mo - 1;
+  document.getElementById("page").innerHTML = "<div class='msg'>계산 중... (처음 여는 기간은 5~10초)</div>";
+  var fullMonth = to >= new Date(c.yr, c.mo, 0).getDate();
+  PREV_TO = fullMonth ? new Date(py, pm, 0).getDate() : Math.min(to, new Date(py, pm, 0).getDate());
+  Promise.all([promo(c.yr, c.mo, to), promo(py, pm, PREV_TO)])
+    .then(function(rs){
+      if (!rs[0].ok){ fail(esc(rs[0].message || "자료를 불러오지 못했습니다")); return; }
+      render(c, to, rs[0], rs[1].ok ? rs[1] : null, pm);
+    }).catch(function(){ fail("자료를 불러오지 못했습니다"); });
+}
+
+function render(c, to, cur, prev, pm){
+  var prevBy = {};
+  if (prev) (prev.dealers||[]).forEach(function(o){ prevBy[o.code] = o; });
+  var rows = (cur.dealers||[]).filter(function(o){ return o.salesAmt || o.dumAmt; }).map(function(o){
+    var x = {code:o.code, name:o.name, region:REGION_MERGE[o.region] || o.region || "기타",
+      sales:o.salesAmt||0, dum:o.dumAmt||0, cappr:o.commonAppr||0, appr:o.promoAppr||0, pool:o.pool||0, limit:o.limit||0,
+      over:o.overFinal||0, comp:o.compensation||0};
+    var p = prevBy[o.code];
+    x.rate = x.sales ? x.dum / x.sales : null;
+    x.prate = (p && p.salesAmt) ? p.dumAmt / p.salesAmt : null;
+    return x;
+  });
+  if (!rows.length){ fail("이 기간 자료가 없습니다"); return; }
+  var rk = function(r){ var i = REGION_ORDER.indexOf(r); return i < 0 ? 99 : i; };
+  var groups = {};
+  rows.forEach(function(x){ (groups[x.region] = groups[x.region] || []).push(x); });
+  var regions = Object.keys(groups).sort(function(a,b){ return rk(a)-rk(b) || a.localeCompare(b); });
+  regions.forEach(function(r){ groups[r].sort(function(a,b){ return (b.over-a.over) || ((b.rate||0)-(a.rate||0)); }); });
+
+  var add = function(t, x){ ["sales","dum","cappr","appr","pool","limit","over","comp"].forEach(function(f){ t[f] = (t[f]||0) + x[f]; }); return t; };
+  var T = {n:0, overN:0}; rows.forEach(function(x){ add(T, x); T.n++; if (x.over > 0) T.overN++; });
+  T.rate = T.sales ? T.dum / T.sales : null;
+  var P = {sales:0, dum:0}; if (prev) (prev.dealers||[]).forEach(function(o){ P.sales += o.salesAmt||0; P.dum += o.dumAmt||0; });
+  T.prate = P.sales ? P.dum / P.sales : null;
+
+  var maxRate = Math.max(RATE * 2.5, Math.min(0.12, Math.max.apply(null, rows.map(function(x){ return x.rate || 0; }))));
+  function meter(x){
+    if (!x.sales) return "<div class='meter'></div>";
+    var sc = function(v){ return Math.max(0, Math.min(100, v / x.sales / maxRate * 100)); };
+    var a = sc(x.appr + (x.cappr||0)), b = sc(x.pool - x.over), o = sc(x.over);
+    if (a + b + o > 100){ var f = 100 / (a + b + o); a *= f; b *= f; o *= f; }
+    return "<div class='meter' data-tip='공통·자체행사 인정 " + k(x.appr + (x.cappr||0)) + " · 한도 내 " + k(x.pool - x.over) + " · 최종 초과 " + k(x.over) + " (천원)'>"
+      + "<i class='a' style='left:0;width:" + a.toFixed(1) + "%'></i>"
+      + "<i class='b' style='left:" + a.toFixed(1) + "%;width:" + b.toFixed(1) + "%'></i>"
+      + "<i class='x' style='left:" + (a+b).toFixed(1) + "%;width:" + o.toFixed(1) + "%'></i></div>";
+  }
+  function line(x, cls, label, rgLabel){
+    var diff = (x.rate != null && x.prate != null) ? x.rate - x.prate : null;
+    return "<tr class='" + (cls||"") + "'><td class='l rg'>" + esc(rgLabel||"") + "</td><td class='l nm' title='" + esc(label) + "'>" + esc(label) + "</td>"
+      + "<td>" + k(x.sales) + "</td><td>" + k(x.dum) + "</td>"
+      + "<td><div class='rate'>" + meter(x) + "<span class='v'>" + pct(x.rate) + "</span></div></td>"
+      + "<td>" + (x.cappr ? k(x.cappr) : "-") + "</td>"
+      + "<td>" + (x.appr ? k(x.appr) : "-") + "</td>"
+      + "<td>" + k(x.limit) + "</td>"
+      + "<td class='" + (x.over > 0 ? "ovr" : "") + "'>" + (x.over > 0 ? k(x.over) : "-") + "</td>"
+      + "<td class='" + (x.comp > 0 ? "ovr" : "") + "'>" + (x.comp > 0 ? k(x.comp) : "-") + "</td>"
+      + "<td>" + pct(x.prate) + "</td>"
+      + "<td class='" + (diff > 0.0005 ? "up" : (diff < -0.0005 ? "dn" : "")) + "'>" + pp(diff) + "</td></tr>";
+  }
+  var body = "";
+  regions.forEach(function(r){
+    var g = groups[r], s = {}, ps = 0, pd = 0;
+    g.forEach(function(x, i){ body += line(x, "", x.name, i === 0 ? r : ""); add(s, x);
+      var p = prevBy[x.code]; if (p){ ps += p.salesAmt||0; pd += p.dumAmt||0; } });
+    s.rate = s.sales ? s.dum / s.sales : null; s.prate = ps ? pd / ps : null;
+    if (g.length > 1) body += line(s, "subt", r + " 소계 (" + g.length + "곳)", "");
+  });
+  body += line(T, "tot", "전체 합계 (" + T.n + "곳)", "");
+
+  var lastDay = new Date(c.yr, c.mo, 0).getDate();
+  var period = (c.yr % 100) + "." + c.mo + ".1 ~ " + c.mo + "." + to;
+  var drate = (T.rate != null && T.prate != null) ? T.rate - T.prate : null;
+  var h = "<h1>" + c.yr + "년 " + c.mo + "월 대리점 덤사용률 보고</h1>"
+    + "<div class='sub'>기간 " + period + (to < lastDay ? " (" + to + "일까지 누계)" : " (월 전체)") + " · 대상 " + T.n + "개 대리점 · 금액 단위 천원 · 덤 = 재고단가 · 매출 = 매출금액(VAT 포함) · 작성 "
+    + new Date().toLocaleDateString("ko-KR") + "</div>"
+    + "<div class='kpis'>"
+    + "<div class='kpi'><span>매출액</span><b>" + k(T.sales) + "</b><i>전월 동기 " + k(P.sales) + "</i></div>"
+    + "<div class='kpi" + (T.rate > RATE ? " alert" : "") + "'><span>전체 덤 · 사용률</span><b>" + pct(T.rate) + "</b><i>" + k(T.dum) + " · 전월 " + pct(T.prate) + " (" + pp(drate) + "%p)</i></div>"
+    + "<div class='kpi'><span>공통 + 자체행사 인정</span><b>" + k(T.cappr + T.appr) + "</b><i>공통 " + k(T.cappr) + " · 자체 " + k(T.appr) + "</i></div>"
+    + "<div class='kpi" + (T.overN ? " alert" : "") + "'><span>최종 초과 (한도 3.8% 넘음)</span><b>" + k(T.over) + "</b><i>" + T.overN + "곳 / " + T.n + "곳</i></div>"
+    + "<div class='kpi" + (T.comp ? " alert" : "") + "'><span>변상청구액</span><b>" + k(T.comp) + "</b><i>세금·물류비 가산</i></div>"
+    + "</div>"
+    + "<div class='flow'><span>① 전체 덤 <b>" + k(T.dum) + "</b></span><span class='op'>−</span><span>② 공통 행사 인정 <b>" + k(T.cappr) + "</b></span>"
+    + "<span class='op'>−</span><span>③ 자체행사 인정 <b>" + k(T.appr) + "</b></span>"
+    + "<span class='op'>=</span><span>한도 적용 대상 <b>" + k(T.pool) + "</b></span><span class='op'>−</span><span>④ 자유한도 3.8% <b>" + k(T.limit) + "</b></span>"
+    + "<span class='op'>=</span><span class='bad'>⑤ 최종 초과 <b>" + k(T.over) + "</b></span><span class='op'>→</span><span class='bad'>변상청구액 <b>" + k(T.comp) + "</b></span>"
+    + "</div>"
+    + "<div class='legend'><span><span class='sw' style='background:var(--appr)'></span>공통·자체행사 인정</span>"
+    + "<span><span class='sw' style='background:var(--bar)'></span>한도(3.8%) 안</span>"
+    + "<span><span class='sw' style='background:var(--over)'></span>최종 초과</span>"
+    + "<span>막대 길이 = 덤사용률 · 정렬: 권역별 최종 초과 큰 순</span></div>"
+    + "<table><thead><tr><th class='l'>권역</th><th class='l'>대리점</th><th>매출액</th><th>① 전체 덤</th><th>덤사용률</th>"
+    + "<th>② 공통<br>인정</th><th>③ 자체행사<br>인정</th><th>④ 한도<br>(3.8%)</th><th>⑤ 최종<br>초과</th><th>변상<br>청구액</th><th>전월<br>사용률</th><th>증감<br>%p</th></tr></thead><tbody>"
+    + body + "</tbody></table>"
+    + "<div class='foot'>· 순서: 전체 덤 → 공통 행사 인정 → 자체행사 인정(수기 포함) → 남은 덤을 매출×3.8% 한도로 → 넘는 금액 = 최종 초과(대리점별 계산 합) · 변상 = 초과 × (과세비중×1.155 + 면세비중×1.05)<br>"
+    + "· 매출 = K-System 매출내역(검수확정) 매출금액 · 대리점 = 매장의 현재 지정대리점 · 덤 = 덤출고 재고단가(덤·증정품·시식·판촉) · 전월 " + pm + "/1~" + PREV_TO
+    + " · 실적 " + esc((cur.dataThrough||"").slice(5).replace("-","/")) + "까지 · 계산 " + esc(cur.generatedAt||"") + "</div>";
+  document.getElementById("page").innerHTML = h;
+  document.title = c.yr + "년 " + c.mo + "월 대리점 덤사용률 보고";
+  LAST = {c:c, to:to, period:period, groups:groups, regions:regions, T:T};
+
+  var tip = document.getElementById("tip");
+  document.querySelectorAll("[data-tip]").forEach(function(el){
+    el.addEventListener("mousemove", function(e){ tip.textContent = el.getAttribute("data-tip"); tip.style.display = "block";
+      tip.style.left = (e.clientX + 12) + "px"; tip.style.top = (e.clientY + 12) + "px"; });
+    el.addEventListener("mouseleave", function(){ tip.style.display = "none"; });
+  });
+}
+
+document.getElementById("btnPrint").addEventListener("click", function(){ window.print(); });
+document.getElementById("btnXlsx").addEventListener("click", function(){
+  if (!LAST || typeof XLSX === "undefined"){ alert("엑셀 라이브러리를 불러오지 못했습니다"); return; }
+  var a = [["권역","대리점","매출액(원)","① 전체 덤(원)","덤사용률(%)","② 공통 행사 인정(원)","③ 자체행사 인정(원)","한도 적용 대상(원)","④ 한도 3.8%(원)","⑤ 최종 초과(원)","변상청구액(원)","전월 사용률(%)","증감(%p)"]];
+  var r2 = function(n){ return n==null ? "" : Math.round(n*10000)/100; };
+  var push = function(r, x){ a.push([r, x.name, Math.round(x.sales), Math.round(x.dum), r2(x.rate), Math.round(x.cappr||0), Math.round(x.appr), Math.round(x.pool), Math.round(x.limit),
+    Math.round(x.over), Math.round(x.comp), r2(x.prate), (x.rate!=null && x.prate!=null) ? r2(x.rate - x.prate) : ""]); };
+  LAST.regions.forEach(function(r){ LAST.groups[r].forEach(function(x){ push(r, x); }); });
+  var T = LAST.T; push("전체", {name:"합계", sales:T.sales, dum:T.dum, rate:T.rate, cappr:T.cappr, appr:T.appr, pool:T.pool, limit:T.limit, over:T.over, comp:T.comp, prate:T.prate});
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([[LAST.c.yr + "년 " + LAST.c.mo + "월 대리점 덤사용률 보고 (" + LAST.period + ", 덤=재고단가·매출=매출금액)"], []].concat(a)), "덤사용률");
+  XLSX.writeFile(wb, "덤사용률보고_" + LAST.c.yr + "-" + two(LAST.c.mo) + "_" + LAST.to + "일까지.xlsx");
+});
+</script>
+</body>
+</html>

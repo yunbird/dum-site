@@ -1,0 +1,2584 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="static.js"></script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>농협식품 덤등록현황 (최신)</title>
+<link rel="icon" href="icon.svg">
+<script src="xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#fff; --ink:#16241c; --muted:#64748b; --line:#dbe4ee;
+    --navy:#1e3a5f; --navy2:#2563eb; --accent:#2563eb;
+    --ok:#16a34a; --warn:#d97706; --over:#dc2626; --chip:#eef2f7;
+    --shadow:0 2px 8px rgba(0,0,0,.06);
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --bg:#0f172a; --card:#1e293b; --ink:#e2e8f0; --muted:#94a3b8; --line:#334155;
+      --navy:#0b2544; --navy2:#1d4ed8; --chip:#273449; --shadow:0 2px 10px rgba(0,0,0,.4);
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0f172a; --card:#1e293b; --ink:#e2e8f0; --muted:#94a3b8; --line:#334155;
+    --navy:#0b2544; --navy2:#1d4ed8; --chip:#273449; --shadow:0 2px 10px rgba(0,0,0,.4);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:var(--ink)}
+  .hidden{display:none !important}
+
+  /* ── 로그인 ── */
+  #loginView,#pwFindView,#pwChangeView{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:#1e3a5f}
+  .login-box{width:100%;max-width:380px;background:#fff;border-radius:20px;padding:36px 28px;box-shadow:0 10px 30px rgba(0,0,0,.25);color:#16241c}
+  .login-logo{width:64px;height:64px;border-radius:16px;margin:0 auto 16px;display:block}
+  .login-title{text-align:center;font-size:24px;font-weight:800;margin:0 0 6px}
+  /* 원본 사이트와 구분: 제목 옆 (최신 · MM.DD) — 6시간 넘게 연동이 안 되면 (MM.DD 기준) */
+  .ver-tag{display:inline-block;font-size:.72em;font-weight:800;padding:1px 8px;border-radius:10px;background:#16a34a;color:#fff;vertical-align:middle;opacity:1}
+  .ver-tag.stale{background:#d97706}
+  .login-sub{text-align:center;font-size:16px;color:#64748b;margin:0 0 28px}
+  .login-field{margin-bottom:18px}
+  .login-field label{display:block;font-size:16px;font-weight:700;margin-bottom:8px;color:#334155}
+  .login-field input{width:100%;font-size:20px;padding:14px 16px;border:2px solid #dbe4ee;border-radius:12px;outline:none}
+  .login-field input:focus{border-color:#1e3a5f}
+  #loginBtn,#findPwBtn,#changePwBtn{width:100%;font-size:20px;font-weight:800;padding:16px;border:none;border-radius:12px;background:#1e3a5f;color:#fff;cursor:pointer;margin-top:8px}
+  #loginBtn:active,#findPwBtn:active,#changePwBtn:active{background:#16304f}
+  #loginMsg,#findPwMsg,#changePwMsg{margin-top:16px;text-align:center;font-size:16px;color:#dc2626;min-height:22px}
+  .link-btn{display:block;width:100%;background:none;border:none;color:#2563eb;font-size:15px;font-weight:700;text-align:center;margin-top:18px;cursor:pointer;padding:6px}
+  .pw-result-box{margin-top:16px;background:#eff6ff;border:2px solid #bfdbfe;border-radius:12px;padding:18px;text-align:center}
+  .pw-result-lbl{font-size:14px;color:#475569;margin-bottom:6px}
+  .pw-result-val{font-size:28px;font-weight:800;color:#1e3a5f;letter-spacing:2px}
+  #findPwGoLoginBtn{width:100%;font-size:18px;font-weight:800;padding:14px;border:none;border-radius:12px;background:#1e3a5f;color:#fff;cursor:pointer;margin-top:14px}
+  #pwHdrBtn,#pickerPwHdrBtn{position:absolute;top:20px;right:118px;background:rgba(255,255,255,.18);border:none;color:#fff;font-size:14px;padding:8px 14px;border-radius:20px;cursor:pointer}
+
+  /* ── 대시보드 ── */
+  #dashView{min-height:100vh;padding-bottom:44px}
+  #hdr{background:linear-gradient(135deg,#1e3a5f,#2563eb);color:#fff;padding:22px 20px 26px;position:relative}
+  #hdrTitle{font-size:15px;opacity:.8;margin-bottom:4px}
+  #hdrName{font-size:26px;font-weight:800}
+  .hdr-period{font-size:15px;font-weight:600;opacity:.75}
+  #logoutBtn{position:absolute;top:20px;right:18px;background:rgba(255,255,255,.18);border:none;color:#fff;font-size:14px;padding:8px 14px;border-radius:20px;cursor:pointer}
+
+  #statRow,#pickerStatRow{display:flex;gap:10px;padding:16px;flex-wrap:wrap}
+  .stat-card{flex:1;min-width:140px;background:var(--card);border-radius:14px;padding:16px 14px;box-shadow:var(--shadow)}
+  .stat-lbl{font-size:14px;color:var(--muted);margin-bottom:6px}
+  .stat-val{font-size:22px;font-weight:800;color:var(--ink)}
+  .stat-val.ratio{color:var(--accent)}
+  .stat-sub{font-size:12px;color:var(--muted);margin-top:4px}
+  .stat-val.ok{color:var(--ok)} .stat-val.warn{color:var(--warn)} .stat-val.over{color:var(--over)}
+
+  /* ── 툴바 ── */
+  .toolbar{display:flex;gap:8px;padding:0 16px 4px;flex-wrap:wrap}
+  .tool-btn{font-size:14px;font-weight:700;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+  .tool-btn:active{background:var(--chip)}
+  .tool-btn.primary{background:#16a34a;color:#fff;border-color:#16a34a}
+
+  /* ── 차트 ── */
+  #trendWrap{padding:6px 16px 2px}
+  .chart-card{background:var(--card);border-radius:14px;padding:14px 14px 10px;box-shadow:var(--shadow)}
+  .chart-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+  .chart-title{font-size:14px;font-weight:800;color:var(--ink)}
+  .chart-legend{font-size:12px;color:var(--muted)}
+  .chart-legend b{font-weight:800}
+  .lg-sale{color:#2563eb}.lg-dum{color:#f59e0b}.lg-limit{color:#dc2626}
+  svg.chart{width:100%;height:150px;display:block;overflow:visible}
+  .bar-sale{fill:#2563eb;opacity:.35}
+  .bar-dum{fill:#f59e0b}
+  .grid-line{stroke:var(--line);stroke-width:1}
+  .limit-line{stroke:#dc2626;stroke-width:1.5;stroke-dasharray:4 3}
+  .axis-txt{fill:var(--muted);font-size:10px}
+
+  /* ── 모드 탭 ── */
+  .mode-tabs{display:flex;gap:8px;padding:10px 16px 4px;flex-wrap:wrap}
+  .mode-tab{flex:1;min-width:96px;padding:13px 8px;text-align:center;font-size:15px;font-weight:800;border-radius:12px;border:2px solid var(--line);background:var(--card);cursor:pointer;color:var(--muted)}
+  .mode-tab.act{background:#1e3a5f;color:#fff;border-color:#1e3a5f}
+
+  /* ── 기간선택 ── */
+  .dr-bar{display:flex;align-items:center;gap:8px;padding:12px 16px 4px;flex-wrap:wrap}
+  .dr-bar select{font-size:16px;padding:10px 8px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+  .dr-bar .dr-sep{color:var(--muted);font-size:14px}
+  .dr-bar button{font-size:15px;font-weight:800;padding:10px 16px;border:none;border-radius:10px;background:#1e3a5f;color:#fff;cursor:pointer}
+  .dr-bar button:disabled{opacity:.6}
+
+  /* ── 검색 ── */
+  #searchWrap{padding:12px 16px 2px}
+  #explorerSearch{width:100%;font-size:16px;padding:12px 14px;border:2px solid var(--line);border-radius:12px;outline:none;background:var(--card);color:var(--ink)}
+  #explorerSearch:focus{border-color:#1e3a5f}
+
+  /* ── 탐색 ── */
+  #explorer{padding:14px 16px 20px}
+  #explorerNav{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+  #explorerBack{padding:7px 14px;font-size:14px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;color:var(--ink)}
+  #explorerBc{font-size:13px;color:var(--muted);line-height:1.6}
+  #explorerBc span[data-nav]{color:var(--accent);cursor:pointer}
+
+  .sort-bar{display:flex;align-items:center;gap:8px;padding:8px 2px 14px;flex-wrap:wrap}
+  .sort-lbl{font-size:14px;color:var(--muted)}
+  .sort-btn{font-size:14px;padding:7px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card);cursor:pointer;color:var(--ink)}
+  .sort-btn.act{background:#1e3a5f;color:#fff;border-color:#1e3a5f}
+  .sec-title2{font-size:15px;font-weight:700;color:var(--muted);margin:2px 0 10px}
+
+  .drill-row{background:var(--card);border-radius:12px;padding:13px 16px;margin-bottom:8px;box-shadow:var(--shadow);
+    display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer}
+  .drill-row:active{background:var(--chip)}
+  .drill-row.leaf{cursor:default}
+  .drill-left{flex:1;min-width:0}
+  .drill-name{font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .drill-meter{height:6px;border-radius:4px;background:var(--chip);margin-top:7px;overflow:hidden;position:relative}
+  .drill-meter i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+  .drill-meter .lim{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--over);opacity:.8}
+  .rank-badge{display:inline-block;min-width:20px;text-align:center;font-size:11px;font-weight:800;color:#fff;background:#94a3b8;border-radius:6px;padding:1px 5px;margin-right:6px}
+  .rank-badge.top{background:#1e3a5f}
+  .drill-stats{display:flex;flex-direction:column;align-items:flex-end;gap:3px;white-space:nowrap;font-size:13px;color:var(--muted)}
+  .drill-stats .drill-dum{font-size:15px;font-weight:800;color:var(--ink)}
+  .drill-ratio{font-size:14px;font-weight:800}
+  .drill-ratio.ok{color:var(--ok)} .drill-ratio.warn{color:var(--warn)} .drill-ratio.over{color:var(--over)}
+  .drill-ratio.na{font-size:12px;font-weight:600;color:var(--muted)}
+  .over-amt{font-size:12px;font-weight:700;color:var(--over)}
+  .drill-arrow{color:var(--muted);font-size:22px;margin-left:2px}
+  .empty-msg{text-align:center;color:var(--muted);font-size:15px;padding:30px 10px}
+  #loadingView{min-height:100vh;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:16px;background:var(--bg)}
+
+  /* ── 관리자 대리점 선택 ── */
+  #pickerView{min-height:100vh;padding-bottom:40px}
+  #pickerHdr{background:linear-gradient(135deg,#1e3a5f,#2563eb);color:#fff;padding:22px 20px 20px;position:relative}
+  #pickerHdr .hdr-t1{font-size:15px;opacity:.8;margin-bottom:4px}
+  #pickerHdr .hdr-t2{font-size:24px;font-weight:800}
+  #pickerLogoutBtn{position:absolute;top:20px;right:18px;background:rgba(255,255,255,.18);border:none;color:#fff;font-size:14px;padding:8px 14px;border-radius:20px;cursor:pointer}
+  #pickerNav{padding:0 16px}
+  #pickerBackBtn{padding:7px 14px;font-size:14px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;color:var(--ink)}
+  #pickerToolbar{display:flex;gap:8px;padding:10px 16px 2px;flex-wrap:wrap}
+  #pickerSearchWrap{padding:14px 16px 4px}
+  #pickerSearch{width:100%;font-size:17px;padding:12px 14px;border:2px solid var(--line);border-radius:12px;outline:none;background:var(--card);color:var(--ink)}
+  #pickerSearch:focus{border-color:#1e3a5f}
+  #pickerBody{padding:10px 16px 20px}
+  .pk-row{background:var(--card);border-radius:12px;padding:14px 16px;margin-bottom:8px;box-shadow:var(--shadow);
+    display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer}
+  .pk-row:active{background:var(--chip)}
+  .pk-row.region-row{padding:18px 20px}
+  .pk-name{font-size:16px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pk-row.region-row .pk-name{font-size:18px;white-space:normal;line-height:1.3}
+  .pk-stats{display:flex;flex-direction:column;align-items:flex-end;gap:3px;white-space:nowrap;font-size:13px;color:var(--muted)}
+  .pk-stats .pk-dum{font-size:15px;font-weight:800;color:var(--ink)}
+  .pk-ratio{font-size:13px;font-weight:800}
+  .pk-ratio.ok{color:var(--ok)} .pk-ratio.warn{color:var(--warn)} .pk-ratio.over{color:var(--over)}
+  .pk-arrow{color:var(--muted);font-size:22px;margin-left:2px}
+  .pk-reset-btn{flex:none;font-size:13px;font-weight:700;color:var(--accent);background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;cursor:pointer;white-space:nowrap}
+  #pickerResetResult{margin:0 16px 14px;background:#eff6ff;border:2px solid #bfdbfe;border-radius:12px;padding:16px;text-align:center;color:#16241c}
+  #pickerResetResult .rr-name{font-size:14px;color:#475569;margin-bottom:6px}
+  #pickerResetResult .rr-pw{font-size:26px;font-weight:800;color:#1e3a5f;letter-spacing:2px}
+  #pickerResetResult .rr-close{margin-top:10px;background:none;border:none;color:#2563eb;font-size:14px;font-weight:700;cursor:pointer}
+  #adminBackBtn{background:rgba(255,255,255,.18);border:none;color:#fff;font-size:13px;padding:6px 12px;border-radius:16px;cursor:pointer;margin-top:8px}
+  .theme-btn{position:absolute;top:20px;right:210px;background:rgba(255,255,255,.18);border:none;color:#fff;font-size:14px;padding:8px 12px;border-radius:20px;cursor:pointer}
+  @media(max-width:560px){ .theme-btn{display:none} }
+  /* ── 자체행사(취합양식) ── */
+  .pv-badge{display:inline-block;font-size:11px;font-weight:800;padding:2px 7px;border-radius:10px;margin-left:6px;vertical-align:middle;white-space:nowrap}
+  .pv-badge.over{background:#fde2e2;color:#b91c1c} .pv-badge.ok{background:#dcfce7;color:#15803d} .pv-badge.unused{background:var(--chip);color:var(--muted)}
+  :root[data-theme="dark"] .pv-badge.over{background:#4c1d1d;color:#fca5a5} :root[data-theme="dark"] .pv-badge.ok{background:#14361f;color:#86efac}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pv-badge.over{background:#4c1d1d;color:#fca5a5} :root:not([data-theme="light"]) .pv-badge.ok{background:#14361f;color:#86efac}}
+  .pv-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+  .pv-bar select,.pv-bar input[type=date]{font-size:15px;padding:8px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+  .pv-bar .pv-sep{color:var(--muted)}
+  .pv-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:10px}
+  .pv-kpi{background:var(--card);border-radius:12px;padding:10px 12px;box-shadow:var(--shadow)}
+  .pv-kpi b{display:block;font-size:18px;margin-top:2px} .pv-kpi span{font-size:12px;color:var(--muted)}
+  .pv-kpi.over b{color:var(--over)} .pv-kpi.ok b{color:var(--ok)}
+  .pv-card{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:8px;box-shadow:var(--shadow);cursor:pointer}
+  .pv-card .t1{font-weight:800;font-size:15px;line-height:1.4}
+  .pv-card .t2{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5}
+  .pv-card .t3{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:6px}
+  .pv-card .t3 .x{color:var(--over);font-weight:800}
+  .pv-lines{display:none;margin-top:8px;border-top:1px dashed var(--line);padding-top:6px;font-size:12px}
+  .pv-card.open .pv-lines{display:block}
+  .pv-man{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:13px;cursor:default}
+  .pv-man input[type=number]{width:90px;font-size:14px;padding:6px 8px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+  .pv-man input.nt{flex:1 1 120px;min-width:0;font-size:13px;padding:6px 8px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+  .pv-man label{display:flex;align-items:center;gap:4px;font-weight:700;cursor:pointer}
+  .pv-man input[type=checkbox]{width:18px;height:18px}
+  .pv-man button{font-size:13px;font-weight:700;padding:6px 12px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+  .pv-man button.clr{background:var(--card);color:var(--muted);border-color:var(--line)}
+  .pv-mtag{display:inline-block;font-size:11px;font-weight:800;padding:2px 7px;border-radius:8px;background:#ede9fe;color:#6d28d9;margin-left:6px}
+  :root[data-theme="dark"] .pv-mtag{background:#2e2350;color:#c4b5fd}
+  .pv-stag{display:inline-block;font-size:11px;font-weight:800;padding:2px 7px;border-radius:8px;background:#e0f2fe;color:#0369a1;margin-left:6px}
+  :root[data-theme="dark"] .pv-stag{background:#0c3a52;color:#7dd3fc}
+  .pv-man.sh{border-top-style:dotted}
+  .pv-man.sh b{color:#0369a1}
+  .pv-items td.s{color:#0369a1;font-weight:800}
+  .pv-tbl td .shf{display:block;font-size:11px;font-weight:700;color:#0369a1}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pv-mtag{background:#2e2350;color:#c4b5fd}}
+  .wf{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin:0 0 10px}
+  .wf .st{flex:1 1 118px;background:var(--card);border-radius:12px;padding:9px 11px;box-shadow:var(--shadow);border-top:4px solid var(--line)}
+  .wf .st span{display:block;font-size:12px;color:var(--muted);line-height:1.35}
+  .wf .st b{display:block;font-size:17px;margin-top:3px;font-variant-numeric:tabular-nums}
+  .wf .st i{display:block;font-style:normal;font-size:11px;color:var(--muted);margin-top:2px}
+  .wf .op{align-self:center;font-size:18px;font-weight:800;color:var(--muted)}
+  .wf .st.ok{border-top-color:var(--ok)} .wf .st.lim{border-top-color:var(--accent)}
+  .wf .st.bad{border-top-color:var(--over)} .wf .st.bad b{color:var(--over)}
+  .pv-tbl td.ov{color:var(--over);font-weight:800}
+  .pv-tbl tr.tot td{font-weight:800;background:var(--chip)}
+  .pv-search{width:100%;font-size:15px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);margin:0 0 8px}
+  .pv-add{background:var(--card);border:2px solid var(--accent);border-radius:12px;padding:12px;margin:0 0 10px;display:none}
+  .pv-add.on{display:block}
+  .pv-add .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+  .pv-add input,.pv-add select{font-size:14px;padding:8px 10px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+  .pv-add .q{flex:1 1 220px}
+  .pv-add .res{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+  .pv-add .res div{padding:7px 10px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px;display:flex;justify-content:space-between;gap:8px}
+  .pv-add .res div:hover,.pv-add .res div.on{background:var(--chip)}
+  .pv-add .res small{color:var(--muted);white-space:nowrap}
+  .pv-add .pick{font-weight:800;margin-bottom:8px}
+  .pv-forced{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:12px;box-shadow:var(--shadow);border:2px solid #ef444455}
+  .pv-forced h4{margin:0 0 8px;font-size:15px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .pv-forced .fxi{display:flex;align-items:center;gap:6px;margin:3px 0;flex-wrap:wrap}
+  .pv-forced .fxi span{flex:1 1 180px;min-width:0}
+  .pv-forced input.fxq,.pv-chips input.cq{width:76px;font-size:13px;padding:4px 6px;border:2px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+  .pv-forced .fxd{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}
+  .pv-forced .fxd input[type=date]{font-size:13px;padding:4px 6px;border:2px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+  .pv-seg{display:inline-flex;border:2px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 8px}
+  .pv-seg button{font-size:13px;font-weight:700;padding:7px 12px;border:0;background:var(--card);color:var(--muted);cursor:pointer}
+  .pv-seg button.on{background:var(--accent);color:#fff}
+  .pv-items{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--card)}
+  .pv-items th,.pv-items td{padding:6px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  .pv-items th:first-child,.pv-items td:first-child{text-align:left;white-space:normal;min-width:150px}
+  .pv-items td.f{color:var(--over);font-weight:800}
+  .pv-items button{font-size:11px;padding:3px 7px;border-radius:6px;border:1px solid var(--over);background:var(--card);color:var(--over);cursor:pointer}
+  .pv-ctag{display:inline-block;font-size:11px;font-weight:800;padding:2px 7px;border-radius:8px;background:#fef3c7;color:#92400e;margin-left:6px}
+  :root[data-theme="dark"] .pv-ctag{background:#3d2e0a;color:#fcd34d}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pv-ctag{background:#3d2e0a;color:#fcd34d}}
+  .pv-common{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:12px;box-shadow:var(--shadow);border:2px solid #f59e0b55}
+  .pv-common h4{margin:0 0 8px;font-size:15px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .pv-ev{padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+  .pv-ev:first-of-type{border-top:0}
+  .pv-ev .nm{font-weight:800;font-size:14px}
+  .pv-ev .it{color:var(--muted);margin-top:3px;line-height:1.5}
+  .pv-ev button{font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;margin-left:6px}
+  .pv-ev button.del{color:var(--over);border-color:var(--over)}
+  .pv-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+  .pv-chips span{background:var(--chip);border-radius:14px;padding:4px 10px;font-size:12px;font-weight:700}
+  .pv-chips span b{cursor:pointer;color:var(--over);margin-left:6px}
+  .pv-atag{display:inline-block;font-size:11px;font-weight:800;padding:2px 7px;border-radius:8px;background:#e0f2fe;color:#0369a1;margin-left:6px}
+  :root[data-theme="dark"] .pv-atag{background:#0c3550;color:#7dd3fc}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pv-atag{background:#0c3550;color:#7dd3fc}}
+  .pv-dl{font-size:12px;font-weight:800;color:var(--accent);margin-right:6px}
+  .pv-exp td{background:var(--bg);padding:10px 8px!important;text-align:left!important;white-space:normal!important}
+  .pv-tbl tr.sel td{background:var(--chip)}
+  .pv-rg-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+  .pv-rg-chips button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;cursor:pointer}
+  .pv-rg-chips button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .pv-rg-chips button i{font-style:normal;font-weight:600;opacity:.75;margin-left:4px}
+  .pv-rg tr.rg{cursor:pointer}
+  .pv-rg tr.rg:hover td{background:var(--chip)}
+  .pv-rg tr.rg.on td{background:var(--chip);box-shadow:inset 3px 0 0 var(--navy)}
+  .pv-bar-in{display:inline-block;vertical-align:middle;width:54px;height:7px;border-radius:4px;background:var(--line);margin-right:6px;overflow:hidden}
+  .pv-bar-in b{display:block;height:100%;border-radius:4px}
+  .pv-tbl td .rgn{display:block;font-size:11px;font-weight:600;opacity:.6}
+  .pv-lines div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+  .pv-note{font-size:12px;color:var(--muted);margin:4px 0 10px;line-height:1.6}
+  .pv-tbl{width:100%;border-collapse:collapse;font-size:13px;background:var(--card);border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
+  .pv-tbl th,.pv-tbl td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  .pv-tbl th:first-child,.pv-tbl td:first-child{text-align:left}
+  .pv-tbl tr[data-code]{cursor:pointer}
+  .pv-wrap{overflow-x:auto;margin-bottom:12px}
+  .pv-chk{background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:8px;box-shadow:var(--shadow);font-size:13px}
+  .pv-chk summary{font-weight:800;cursor:pointer}
+  .pv-chk li{margin:3px 0;color:var(--muted)}
+  .pv-files{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:12px;box-shadow:var(--shadow);border:2px dashed var(--line)}
+  .pv-files h4{margin:0 0 8px;font-size:15px}
+  .pv-file{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+  .pv-file:first-of-type{border-top:0}
+  .pv-file .nm{font-weight:800;flex:1 1 200px;word-break:break-all}
+  .pv-file .meta{color:var(--muted);font-size:12px;flex:1 1 100%}
+  .pv-file button{font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+  .pv-file button.del{color:var(--over);border-color:var(--over)}
+  .pv-up{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+  .pv-up input[type=file]{font-size:13px;max-width:100%}
+  .pv-up select{font-size:14px;padding:7px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+  .pv-tag{display:inline-block;font-size:11px;font-weight:800;padding:1px 7px;border-radius:8px;background:var(--chip);color:var(--muted)}
+  .mg-form{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+  .mg-form input{font-size:15px;padding:9px 10px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);flex:1 1 140px}
+</style>
+</head>
+<body>
+
+<div id="loadingView"><div>불러오는 중...</div></div>
+
+<div id="loginView" class="hidden">
+  <div class="login-box">
+    <svg class="login-logo" viewBox="0 0 512 512">
+      <rect width="512" height="512" rx="96" fill="#1e3a5f"/>
+      <rect x="68" y="320" width="88" height="140" rx="10" fill="#60a5fa"/>
+      <rect x="196" y="240" width="88" height="220" rx="10" fill="#34d399"/>
+      <rect x="324" y="160" width="88" height="300" rx="10" fill="#60a5fa"/>
+      <polyline points="112,300 240,220 368,140" fill="none" stroke="#fbbf24" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="256" y="100" font-size="72" font-weight="900" text-anchor="middle" fill="white" font-family="Arial,Helvetica,sans-serif" letter-spacing="-2">NH</text>
+    </svg>
+    <div class="login-title">덤등록현황 <span class="ver-tag">(최신)</span></div>
+    <div class="login-sub">대리점 아이디로 로그인해주세요</div>
+    <div class="login-field">
+      <label for="idInput">아이디 (대리점코드)</label>
+      <input id="idInput" type="text" inputmode="text" autocomplete="username" placeholder="예: CA00035">
+    </div>
+    <div class="login-field">
+      <label for="pwInput">비밀번호</label>
+      <input id="pwInput" type="password" autocomplete="current-password" placeholder="비밀번호 입력">
+    </div>
+    <button id="loginBtn">로그인</button>
+    <div id="loginMsg"></div>
+    <button id="gotoFindPwBtn" class="link-btn">비밀번호를 잊으셨나요?</button>
+  </div>
+</div>
+
+<div id="pwFindView" class="hidden">
+  <div class="login-box">
+    <div class="login-title">비밀번호 찾기</div>
+    <div class="login-sub">아이디와 대리점명(상호명)을 입력해주세요</div>
+    <div class="login-field">
+      <label for="findIdInput">아이디 (대리점코드)</label>
+      <input id="findIdInput" type="text" inputmode="text" autocomplete="username" placeholder="예: CA00035">
+    </div>
+    <div class="login-field">
+      <label for="findNameInput">대리점명(상호명)</label>
+      <input id="findNameInput" type="text" placeholder="예: 아리랑상사 (주식회사 등은 생략 가능)">
+    </div>
+    <button id="findPwBtn">새 비밀번호 받기</button>
+    <div id="findPwMsg"></div>
+    <div id="findPwResult" class="hidden">
+      <div class="pw-result-box">
+        <div class="pw-result-lbl">새 비밀번호</div>
+        <div class="pw-result-val" id="findPwNewVal">-</div>
+      </div>
+      <button id="findPwGoLoginBtn">로그인 화면으로</button>
+    </div>
+    <button id="findPwBackBtn" class="link-btn">로그인 화면으로 돌아가기</button>
+  </div>
+</div>
+
+<div id="pwChangeView" class="hidden">
+  <div class="login-box">
+    <div class="login-title">비밀번호 변경</div>
+    <div class="login-sub" id="pwChangeSub">현재 비밀번호와 새 비밀번호를 입력해주세요</div>
+    <div class="login-field">
+      <label for="curPwInput">현재 비밀번호</label>
+      <input id="curPwInput" type="password" autocomplete="current-password" placeholder="현재 비밀번호">
+    </div>
+    <div class="login-field">
+      <label for="newPwInput">새 비밀번호</label>
+      <input id="newPwInput" type="password" autocomplete="new-password" placeholder="4자 이상">
+    </div>
+    <div class="login-field">
+      <label for="newPwInput2">새 비밀번호 확인</label>
+      <input id="newPwInput2" type="password" autocomplete="new-password" placeholder="다시 입력">
+    </div>
+    <button id="changePwBtn">비밀번호 변경</button>
+    <div id="changePwMsg"></div>
+    <button id="changePwBackBtn" class="link-btn">취소하고 돌아가기</button>
+  </div>
+</div>
+
+<div id="pickerView" class="hidden">
+  <div id="pickerHdr">
+    <button id="pickerLogoutBtn">로그아웃</button>
+    <button id="pickerPwHdrBtn">비밀번호 변경</button>
+    <button class="theme-btn" data-theme-toggle>🌓 테마</button>
+    <div class="hdr-t1" id="pickerHdrT1">덤등록현황 <span class="ver-tag">(최신)</span> · 관리자</div>
+    <div class="hdr-t2" id="pickerTitle">대리점을 선택해주세요</div>
+    <div class="hdr-period" id="pickerPeriod"></div>
+  </div>
+
+  <div id="pickerStatRow">
+    <div class="stat-card">
+      <div class="stat-lbl" id="pickerStatSalesLbl">전체 매출액</div>
+      <div class="stat-val" id="pickerStatSales">-</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl" id="pickerStatDumLbl">전체 덤금액</div>
+      <div class="stat-val" id="pickerStatDum">-</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">매출대비 덤율</div>
+      <div class="stat-val ratio" id="pickerStatRatio">-</div>
+    </div>
+  </div>
+
+  <div class="dr-bar" id="pickerDrBar">
+    <select id="pickerDrMonth"></select>
+    <select id="pickerDrFrom"></select>
+    <span class="dr-sep">~</span>
+    <select id="pickerDrTo"></select>
+    <button id="pickerDrGo">조회</button>
+  </div>
+
+  <div id="pickerToolbar">
+    <button class="tool-btn primary" id="pickerExcelBtn">📥 권역·대리점 엑셀</button>
+    <button class="tool-btn" id="syncBtn">🔄 지금 업데이트 (K-System)</button>
+    <button class="tool-btn" id="promoAdminBtn">🏷️ 자체행사 현황</button>
+    <button class="tool-btn" id="reportBtn">📄 월간 보고서</button>
+    <button class="tool-btn" id="managerBtn">👤 담당자 계정</button>
+    <span id="syncStatus" style="font-size:12px;color:var(--muted);align-self:center"></span>
+  </div>
+
+  <div id="pickerNav">
+    <button id="pickerBackBtn" class="hidden">‹ 전체 권역</button>
+  </div>
+
+  <div id="pickerSearchWrap" class="hidden">
+    <input id="pickerSearch" type="text" placeholder="대리점명 또는 코드로 검색">
+  </div>
+  <div id="pickerResetResult" class="hidden">
+    <div class="rr-name" id="rrName">-</div>
+    <div class="rr-pw" id="rrPw">-</div>
+    <button class="rr-close" id="rrCloseBtn">닫기</button>
+  </div>
+  <div id="pickerBody"></div>
+</div>
+
+<div id="dashView" class="hidden">
+  <div id="hdr">
+    <button id="logoutBtn">로그아웃</button>
+    <button id="pwHdrBtn">비밀번호 변경</button>
+    <button class="theme-btn" data-theme-toggle>🌓 테마</button>
+    <div id="hdrTitle">덤등록현황 <span class="ver-tag">(최신)</span> · 이번 달</div>
+    <div id="hdrName">-</div>
+    <button id="adminBackBtn" class="hidden">‹ 대리점 목록</button>
+  </div>
+
+  <div id="statRow">
+    <div class="stat-card">
+      <div class="stat-lbl">매출액</div>
+      <div class="stat-val" id="statSales">-</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">덤금액</div>
+      <div class="stat-val" id="statDum">-</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">매출대비 덤율</div>
+      <div class="stat-val ratio" id="statRatio">-</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">한도(매출×3.8%) 대비</div>
+      <div class="stat-val" id="statLimit">-</div>
+      <div class="stat-sub" id="statLimitSub"></div>
+    </div>
+  </div>
+
+  <div class="dr-bar" id="dashDrBar">
+    <select id="dashDrMonth"></select>
+    <select id="dashDrFrom"></select>
+    <span class="dr-sep">~</span>
+    <select id="dashDrTo"></select>
+    <button id="dashDrGo">조회</button>
+  </div>
+
+  <div class="toolbar">
+    <button class="tool-btn primary" id="excelBtn">📥 엑셀 다운로드</button>
+    <button class="tool-btn" id="trendToggle">📈 추이 접기/펴기</button>
+  </div>
+
+  <div id="trendWrap"></div>
+
+  <div class="mode-tabs">
+    <button class="mode-tab" id="tabCat">📦 품목별</button>
+    <button class="mode-tab" id="tabStore">🏪 매장별</button>
+    <button class="mode-tab" id="tabLimit">🎯 한도초과</button>
+    <button class="mode-tab" id="tabPromo">🏷️ 자체행사</button>
+  </div>
+
+  <div id="searchWrap">
+    <input id="explorerSearch" type="text" placeholder="🔍 품목명 또는 매장명 검색">
+  </div>
+
+  <div id="explorer">
+    <div id="explorerNav">
+      <button id="explorerBack">‹ 이전</button>
+      <div id="explorerBc"></div>
+    </div>
+    <div id="explorerBody"></div>
+  </div>
+</div>
+
+<script>
+var API = "";
+var DUM = null;
+var EX = { sortBy: "덤금액", sortDir: -1, stack: [] };
+var DAY_MANIFEST = null;
+var CUR_DEALER_CODE = null;
+var CUR_MODE = "cat";
+var TREND = null;              // [{day,매출액,덤금액}]
+var TREND_OPEN = true;
+var LIMIT_RATE = 0.038;        // 한도 = 매출액 × 3.8%
+
+function fmtWon(n){
+  if (n===null || n===undefined) return "-";
+  return Math.floor(n/1000).toLocaleString("ko-KR") + "천원";
+}
+function fmtWonFull(n){ if(n===null||n===undefined) return "-"; return Math.round(n).toLocaleString("ko-KR")+"원"; }
+function fmtRatio(n){ if (n===null || n===undefined) return null; return n.toFixed(1) + "%"; }
+function ratioClass(r){
+  if (r===null || r===undefined) return "na";
+  if (r <= LIMIT_RATE*100) return "ok";
+  if (r <= LIMIT_RATE*100*2) return "warn";
+  return "over";
+}
+
+function showView(id){
+  ["loadingView","loginView","pwFindView","pwChangeView","pickerView","dashView"].forEach(function(v){
+    document.getElementById(v).classList.toggle("hidden", v!==id);
+  });
+}
+function saveSession(token, id, name, role){
+  localStorage.setItem("dumToken", token);
+  localStorage.setItem("dumId", id);
+  localStorage.setItem("dumName", name);
+  localStorage.setItem("dumRole", role || "dealer");
+}
+function clearSession(){
+  ["dumToken","dumId","dumName","dumRole"].forEach(function(k){ localStorage.removeItem(k); });
+}
+// 관리자(admin)·권역 담당자(manager) 모두 전체 화면을 봄. 계정·동기화·K-System 수집은 관리자(isSuper)만
+function isAdmin(){ var r = localStorage.getItem("dumRole"); return r === "admin" || r === "manager"; }
+function isSuper(){ return localStorage.getItem("dumRole") === "admin"; }
+
+/* ── 테마 ── */
+function applyTheme(t){ try{ if(t) document.documentElement.setAttribute("data-theme",t); else document.documentElement.removeAttribute("data-theme"); localStorage.setItem("dumTheme", t||""); }catch(e){} }
+function toggleTheme(){
+  var cur = "";
+  try{ cur = localStorage.getItem("dumTheme")||""; }catch(e){}
+  var isDark = document.documentElement.getAttribute("data-theme")==="dark"
+    || (cur==="" && window.matchMedia && window.matchMedia("(prefers-color-scheme:dark)").matches && cur!=="light");
+  applyTheme(isDark ? "light" : "dark");
+  if (DUM) renderTrend();
+}
+(function initTheme(){ try{ var t=localStorage.getItem("dumTheme"); if(t) document.documentElement.setAttribute("data-theme",t); }catch(e){} })();
+document.querySelectorAll("[data-theme-toggle]").forEach(function(b){ b.addEventListener("click", toggleTheme); });
+
+/* ── 정렬 ── */
+function sortItems(arr){
+  var key = EX.sortBy, dir = EX.sortDir;
+  return arr.map(function(v,i){ return [v,i]; })
+    .sort(function(a,b){ return dir*((a[0][key]||0)-(b[0][key]||0)); })
+    .map(function(p){ return p[1]; });
+}
+function sortBarHtml(){
+  return "<div class='sort-bar'><span class='sort-lbl'>정렬</span>"
+    + "<button class='sort-btn"+(EX.sortBy==="매출액"?" act":"")+"' data-sb='매출액'>매출액</button>"
+    + "<button class='sort-btn"+(EX.sortBy==="덤금액"?" act":"")+"' data-sb='덤금액'>덤금액</button>"
+    + "<button class='sort-btn sort-dir'>"+(EX.sortDir<0?"↓ 내림차순":"↑ 오름차순")+"</button></div>";
+}
+function bindSortBar(container, rerenderFn){
+  container.querySelectorAll("[data-sb]").forEach(function(el){
+    el.addEventListener("click", function(){ EX.sortBy = el.getAttribute("data-sb"); rerenderFn(); });
+  });
+  var db = container.querySelector(".sort-dir");
+  if (db) db.addEventListener("click", function(){ EX.sortDir = -EX.sortDir; rerenderFn(); });
+}
+
+/* ── 행 렌더 (한도 시각화 포함) ── */
+function meterHtml(item){
+  var s = item.매출액||0, d = item.덤금액||0;
+  if (!s) return "";
+  var ratio = d/s;                       // 실제 덤율
+  var scaleMax = Math.max(LIMIT_RATE*4, ratio); // 눈금 최대
+  var pct = Math.min(100, ratio/scaleMax*100);
+  var limPct = Math.min(100, LIMIT_RATE/scaleMax*100);
+  var over = ratio > LIMIT_RATE;
+  var color = over ? "var(--over)" : "var(--ok)";
+  return "<div class='drill-meter'><i style='width:"+pct.toFixed(1)+"%;background:"+color+"'></i>"
+       + "<span class='lim' style='left:"+limPct.toFixed(1)+"%'></span></div>";
+}
+function rowHtml(idx, name, item, leaf, rank){
+  var rcls = ratioClass(item.비율);
+  var ratioHtml = (item.비율===null || item.비율===undefined)
+    ? "<span class='drill-ratio na'>매출없음</span>"
+    : "<span class='drill-ratio "+rcls+"'>" + fmtRatio(item.비율) + "</span>";
+  var over = (item.매출액||0) ? (item.덤금액||0) - (item.매출액||0)*LIMIT_RATE : null;
+  var overHtml = (over!==null && over>0) ? "<span class='over-amt'>한도초과 "+fmtWon(over)+"</span>" : "";
+  var badge = (rank!==undefined) ? "<span class='rank-badge"+(rank<3?" top":"")+"'>"+(rank+1)+"</span>" : "";
+  return "<div class='drill-row" + (leaf?" leaf":"") + "' data-idx='" + idx + "'>"
+    + "<div class='drill-left'><div class='drill-name'>" + badge + name + "</div>" + meterHtml(item) + "</div>"
+    + "<div class='drill-stats'><span>매출 " + fmtWon(item.매출액) + "</span>"
+    + "<span class='drill-dum'>덤 " + fmtWon(item.덤금액) + "</span>" + ratioHtml + overHtml + "</div>"
+    + (leaf ? "" : "<span class='drill-arrow'>›</span>")
+    + "</div>";
+}
+function renderBreadcrumb(){
+  var bc = document.getElementById("explorerBc");
+  var back = document.getElementById("explorerBack");
+  back.style.display = EX.stack.length > 1 ? "inline-block" : "none";
+  bc.innerHTML = EX.stack.map(function(s,i){
+    return i < EX.stack.length-1 ? "<span data-nav='"+i+"'>"+s.label+"</span> ›" : "<span>"+s.label+"</span>";
+  }).join(" ");
+  bc.querySelectorAll("[data-nav]").forEach(function(el){
+    el.addEventListener("click", function(){ EX.stack[parseInt(el.getAttribute("data-nav"))].fn(); });
+  });
+}
+function explorerBack(){ if (EX.stack.length > 1) EX.stack[EX.stack.length-2].fn(); }
+
+function renderLevel(items, nameFn, onClick, leaf, title){
+  var order = sortItems(items);
+  var html = sortBarHtml() + "<div class='sec-title2'>" + title + "</div>";
+  if (!order.length) html += "<div class='empty-msg'>데이터가 없습니다</div>";
+  order.forEach(function(origIdx, rank){
+    html += rowHtml(origIdx, nameFn(items[origIdx]), items[origIdx], leaf, rank);
+  });
+  var body = document.getElementById("explorerBody");
+  body.innerHTML = html;
+  bindSortBar(body, function(){ EX.stack[EX.stack.length-1].fn(); });
+  if (onClick){
+    body.querySelectorAll(".drill-row").forEach(function(row){
+      row.addEventListener("click", function(){ onClick(parseInt(row.getAttribute("data-idx"))); });
+    });
+  }
+  renderBreadcrumb();
+}
+
+/* ── 품목별 ── */
+function showCatRoot(){
+  clearSearchBox(); setActiveTab("cat");
+  EX.stack = [{label:"품목별", fn:showCatRoot}];
+  renderLevel(DUM.cats, function(it){ return it.name; },
+    function(ci){ showCatSkus(ci); }, false, "소분류 (" + DUM.cats.length + "개) — 클릭하면 SKU ▶");
+}
+function showCatSkus(ci){
+  clearSearchBox();
+  var cat = DUM.cats[ci];
+  EX.stack = [{label:"품목별", fn:showCatRoot}, {label:cat.name, fn:function(){ showCatSkus(ci); }}];
+  renderLevel(cat.skus, function(it){ return it.품명 + promoSkuBadge(it.품번); },
+    function(ki){ showSkuStores(ci, ki); }, false, cat.name + " SKU (" + cat.skus.length + "개) — 클릭하면 매장 ▶");
+}
+function showSkuStores(ci, ki){
+  clearSearchBox();
+  var cat = DUM.cats[ci], sk = cat.skus[ki];
+  EX.stack = [{label:"품목별", fn:showCatRoot}, {label:cat.name, fn:function(){ showCatSkus(ci); }},
+              {label:sk.품명, fn:function(){ showSkuStores(ci, ki); }}];
+  renderLevel(sk.stores, function(it){ return it.매장명 + promoStoreBadge(sk.품번, it.매장명); },
+    null, true, sk.품명 + " 취급 매장 (" + sk.stores.length + "개)");
+}
+
+/* ── 매장별 ── */
+function showStoreRoot(){
+  clearSearchBox(); setActiveTab("store");
+  EX.stack = [{label:"매장별", fn:showStoreRoot}];
+  renderLevel(DUM.stores, function(it){ return it.매장명; },
+    function(si){ showStoreSkus(si); }, false, "매장 (" + DUM.stores.length + "개) — 클릭하면 품목 ▶");
+}
+function showStoreSkus(si){
+  clearSearchBox();
+  var st = DUM.stores[si];
+  EX.stack = [{label:"매장별", fn:showStoreRoot}, {label:st.매장명, fn:function(){ showStoreSkus(si); }}];
+  renderLevel(st.skus, function(it){ return it.품명 + promoStoreBadge(it.품번, st.매장명); },
+    null, true, st.매장명 + " 취급 품목 (" + st.skus.length + "개)");
+}
+
+/* ── 한도초과 (개선 기능) ── */
+function collectSkusFlat(){
+  var out = [];
+  (DUM.cats||[]).forEach(function(cat, ci){
+    (cat.skus||[]).forEach(function(sk, ki){
+      var s = sk.매출액||0, d = sk.덤금액||0;
+      out.push({품명:sk.품명, 소분류:cat.name, 매출액:s, 덤금액:d, 비율:sk.비율,
+                한도:s*LIMIT_RATE, 초과액:d - s*LIMIT_RATE, ci:ci, ki:ki});
+    });
+  });
+  return out;
+}
+function showLimitView(){
+  clearSearchBox(); setActiveTab("limit");
+  EX.stack = [{label:"한도초과", fn:showLimitView}];
+  var flat = collectSkusFlat().filter(function(x){ return x.초과액 > 0; });
+  flat.sort(function(a,b){ return b.초과액 - a.초과액; });
+  var totalOver = flat.reduce(function(a,b){ return a + b.초과액; }, 0);
+  var html = "<div class='sec-title2'>한도(매출×3.8%) 초과 SKU " + flat.length + "개 · 초과합계 "
+           + fmtWon(totalOver) + " — 클릭하면 매장 ▶</div>";
+  if (!flat.length) html += "<div class='empty-msg'>한도를 초과한 품목이 없습니다 🎉</div>";
+  flat.forEach(function(x, rank){
+    var s=x.매출액, d=x.덤금액, ratio=s?d/s:0, scaleMax=Math.max(LIMIT_RATE*4,ratio);
+    var pct=Math.min(100,ratio/scaleMax*100), limPct=Math.min(100,LIMIT_RATE/scaleMax*100);
+    html += "<div class='drill-row' data-ci='"+x.ci+"' data-ki='"+x.ki+"'>"
+      + "<div class='drill-left'><div class='drill-name'><span class='rank-badge"+(rank<3?" top":"")+"'>"+(rank+1)+"</span>"
+      + x.품명 + " <span style='color:var(--muted);font-size:12px'>· "+x.소분류+"</span></div>"
+      + "<div class='drill-meter'><i style='width:"+pct.toFixed(1)+"%;background:var(--over)'></i><span class='lim' style='left:"+limPct.toFixed(1)+"%'></span></div></div>"
+      + "<div class='drill-stats'><span>덤 "+fmtWon(d)+" / 한도 "+fmtWon(x.한도)+"</span>"
+      + "<span class='over-amt'>초과 "+fmtWon(x.초과액)+"</span>"
+      + "<span class='drill-ratio "+ratioClass(x.비율)+"'>"+ (fmtRatio(x.비율)||"-") +"</span></div>"
+      + "<span class='drill-arrow'>›</span></div>";
+  });
+  var body = document.getElementById("explorerBody");
+  body.innerHTML = html;
+  body.querySelectorAll(".drill-row").forEach(function(row){
+    row.addEventListener("click", function(){
+      showSkuStores(parseInt(row.getAttribute("data-ci")), parseInt(row.getAttribute("data-ki")));
+    });
+  });
+  document.getElementById("explorerBc").innerHTML = "<span>한도초과 순위</span>";
+  document.getElementById("explorerBack").style.display = "none";
+}
+
+/* ── 검색 ── */
+var SEARCH_IDX = null;
+function buildSearchIndex(){
+  var idx = [];
+  DUM.cats.forEach(function(cat, ci){
+    cat.skus.forEach(function(sk, ki){ idx.push({type:"sku", name:sk.품명, item:sk, ci:ci, ki:ki}); });
+  });
+  DUM.stores.forEach(function(st, si){ idx.push({type:"store", name:st.매장명, item:st, si:si}); });
+  return idx;
+}
+function clearSearchBox(){ var box = document.getElementById("explorerSearch"); if (box) box.value = ""; }
+function renderSearchResults(matches){
+  var items = matches.map(function(m){ return m.item; });
+  var order = sortItems(items);
+  var html = sortBarHtml() + "<div class='sec-title2'>검색결과 (" + matches.length + "개)</div>";
+  if (!order.length) html += "<div class='empty-msg'>검색 결과가 없습니다</div>";
+  order.forEach(function(idx, rank){
+    var m = matches[idx];
+    var label = (m.type==="sku" ? "📦 " : "🏪 ") + m.name;
+    html += rowHtml(idx, label, m.item, false, rank);
+  });
+  var body = document.getElementById("explorerBody");
+  body.innerHTML = html;
+  bindSortBar(body, function(){ renderSearchResults(matches); });
+  body.querySelectorAll(".drill-row").forEach(function(row){
+    row.addEventListener("click", function(){
+      var m = matches[parseInt(row.getAttribute("data-idx"))];
+      if (m.type==="sku") showSkuStores(m.ci, m.ki); else showStoreSkus(m.si);
+    });
+  });
+  document.getElementById("explorerBc").innerHTML = "<span>검색결과</span>";
+  document.getElementById("explorerBack").style.display = "none";
+}
+function runSearch(q){
+  var f = (q||"").trim().toLowerCase();
+  if (!f){
+    if (CUR_MODE==="store") showStoreRoot();
+    else if (CUR_MODE==="limit") showLimitView();
+    else showCatRoot();
+    return;
+  }
+  if (!SEARCH_IDX) SEARCH_IDX = buildSearchIndex();
+  var matches = SEARCH_IDX.filter(function(e){ return e.name.toLowerCase().indexOf(f) >= 0; });
+  renderSearchResults(matches);
+}
+document.getElementById("explorerSearch").addEventListener("input", function(){ runSearch(this.value); });
+
+function setActiveTab(mode){
+  CUR_MODE = mode;
+  document.getElementById("tabCat").classList.toggle("act", mode==="cat");
+  document.getElementById("tabStore").classList.toggle("act", mode==="store");
+  document.getElementById("tabLimit").classList.toggle("act", mode==="limit");
+  document.getElementById("tabPromo").classList.toggle("act", mode==="promo");
+}
+document.getElementById("tabCat").addEventListener("click", showCatRoot);
+document.getElementById("tabStore").addEventListener("click", showStoreRoot);
+document.getElementById("tabLimit").addEventListener("click", showLimitView);
+document.getElementById("explorerBack").addEventListener("click", explorerBack);
+
+/* ── 추이 차트 (개선 기능) ── */
+function renderTrend(){
+  var wrap = document.getElementById("trendWrap");
+  if (!TREND_OPEN || !TREND || !TREND.length){ wrap.innerHTML = ""; return; }
+  var W = 640, H = 150, padL = 6, padR = 6, padT = 8, padB = 18;
+  var n = TREND.length;
+  var maxV = Math.max(1, Math.max.apply(null, TREND.map(function(p){ return Math.max(p.매출액, p.덤금액); })));
+  var plotW = W - padL - padR, plotH = H - padT - padB;
+  var bw = plotW / n;                     // 하루 폭
+  var barW = Math.max(2, bw*0.36);
+  function y(v){ return padT + plotH - (v/maxV)*plotH; }
+  var bars = "";
+  TREND.forEach(function(p, i){
+    var cx = padL + bw*i + bw/2;
+    var ys = y(p.매출액), yd = y(p.덤금액);
+    bars += "<rect class='bar-sale' x='"+(cx-barW).toFixed(1)+"' y='"+ys.toFixed(1)+"' width='"+barW.toFixed(1)+"' height='"+(padT+plotH-ys).toFixed(1)+"'></rect>";
+    bars += "<rect class='bar-dum' x='"+(cx+0.5).toFixed(1)+"' y='"+yd.toFixed(1)+"' width='"+barW.toFixed(1)+"' height='"+(padT+plotH-yd).toFixed(1)+"'></rect>";
+    if (n<=16 || i%2===0)
+      bars += "<text class='axis-txt' x='"+cx.toFixed(1)+"' y='"+(H-5)+"' text-anchor='middle'>"+p.day+"</text>";
+  });
+  var base = padT+plotH;
+  var svg = "<svg class='chart' viewBox='0 0 "+W+" "+H+"' preserveAspectRatio='none'>"
+    + "<line class='grid-line' x1='"+padL+"' y1='"+base+"' x2='"+(W-padR)+"' y2='"+base+"'></line>"
+    + bars + "</svg>";
+  wrap.innerHTML = "<div class='chart-card'><div class='chart-head'>"
+    + "<span class='chart-title'>일자별 추이</span>"
+    + "<span class='chart-legend'><b class='lg-sale'>■</b> 매출 &nbsp; <b class='lg-dum'>■</b> 덤</span>"
+    + "</div>" + svg + "</div>";
+}
+document.getElementById("trendToggle").addEventListener("click", function(){
+  TREND_OPEN = !TREND_OPEN; renderTrend();
+});
+function loadTrend(code){
+  TREND = null; renderTrend();
+  var token = localStorage.getItem("dumToken");
+  var url = API + "/dum-trend?token=" + encodeURIComponent(token) + (code ? "&code="+encodeURIComponent(code) : "");
+  fetch(url).then(function(r){ return r.json(); }).then(function(res){
+    if (res.ok && res.points){ TREND = res.points; renderTrend(); }
+  }).catch(function(){});
+}
+function setTrendFromBundle(dayList){
+  // 커스텀 기간: 이미 받은 일별 트리에서 추이 구성
+  TREND = dayList.map(function(d){
+    var day = null;
+    // 기간 라벨/코드에서 일자 추출이 어려우므로 순번 사용 → day 필드 없으면 인덱스
+    return {day:(d._day!==undefined?d._day:0), 매출액:d.총매출액||0, 덤금액:d.총덤금액||0};
+  });
+  renderTrend();
+}
+
+/* ── 기간 선택 ── */
+function ensureDayManifest(token){
+  return fetch(API + "/dum-days?token=" + encodeURIComponent(token))
+    .then(function(r){ return r.json(); })
+    .then(function(res){
+      if (res.ok && res.months){
+        DAY_MANIFEST = res;
+        populateMonthSelect(document.getElementById("dashDrMonth"), document.getElementById("dashDrFrom"), document.getElementById("dashDrTo"));
+        populateMonthSelect(document.getElementById("pickerDrMonth"), document.getElementById("pickerDrFrom"), document.getElementById("pickerDrTo"));
+      }
+    }).catch(function(){});
+}
+function findMonth(yr, mo){
+  if (!DAY_MANIFEST) return null;
+  for (var i=0; i<DAY_MANIFEST.months.length; i++){
+    var m = DAY_MANIFEST.months[i];
+    if (m.yr===yr && m.mo===mo) return m;
+  }
+  return null;
+}
+function populateMonthSelect(monthSel, fromSel, toSel){
+  if (!DAY_MANIFEST || !DAY_MANIFEST.months || !DAY_MANIFEST.months.length) return;
+  monthSel.innerHTML = DAY_MANIFEST.months.map(function(m){
+    return "<option value='"+m.yr+"-"+m.mo+"'>"+m.yr+"년 "+m.mo+"월</option>";
+  }).join("");
+  var cur = findMonth(DAY_MANIFEST.cur_yr, DAY_MANIFEST.cur_mo);
+  monthSel.value = cur ? (cur.yr+"-"+cur.mo) : (DAY_MANIFEST.months[0].yr+"-"+DAY_MANIFEST.months[0].mo);
+  populateDaySelects(monthSel, fromSel, toSel);
+  monthSel.addEventListener("change", function(){ populateDaySelects(monthSel, fromSel, toSel); });
+}
+function populateDaySelects(monthSel, fromSel, toSel){
+  var parts = monthSel.value.split("-");
+  var m = findMonth(parseInt(parts[0]), parseInt(parts[1]));
+  if (!m) return;
+  var opts = m.days.map(function(d){ return "<option value='"+d+"'>"+d+"일</option>"; }).join("");
+  fromSel.innerHTML = opts; toSel.innerHTML = opts;
+  fromSel.value = m.days[0]; toSel.value = m.days[m.days.length-1];
+}
+function drRange(monthSel, fromSel, toSel){
+  var parts = monthSel.value.split("-");
+  var yr = parseInt(parts[0]), mo = parseInt(parts[1]);
+  var f = parseInt(fromSel.value), t = parseInt(toSel.value);
+  if (isNaN(f) || isNaN(t)) return null;
+  if (f > t){ var tmp=f; f=t; t=tmp; }
+  var days = [];
+  for (var d=f; d<=t; d++) days.push(d);
+  return {yr:yr, mo:mo, ym:yr+"-"+(mo<10?"0"+mo:mo), from:f, to:t, days:days};
+}
+function drPeriodLabel(range){ return (range.yr%100) + "." + range.mo + "." + range.from + "~" + range.to; }
+
+/* ── 병합 ── */
+function _mergeRatio(sv, dv){ return sv ? Math.round(dv/sv*10000)/100 : null; }
+function _sumLeaf(list){
+  var sv=0, dv=0;
+  list.forEach(function(x){ sv += (x?x.매출액:0)||0; dv += (x?x.덤금액:0)||0; });
+  return {매출액:sv, 덤금액:dv, 비율:_mergeRatio(sv,dv)};
+}
+function mergeSkuLists(lists, withStores){
+  var map = {}, order = [];
+  lists.forEach(function(arr){
+    (arr||[]).forEach(function(sk){
+      if (!(sk.품번 in map)){ map[sk.품번] = {품번:sk.품번, 품명:sk.품명, 매출액:0, 덤금액:0, _storeLists: withStores?[]:undefined}; order.push(sk.품번); }
+      map[sk.품번].매출액 += sk.매출액||0; map[sk.품번].덤금액 += sk.덤금액||0;
+      if (withStores) map[sk.품번]._storeLists.push(sk.stores||[]);
+    });
+  });
+  var out = order.map(function(k){
+    var v = map[k]; v.비율 = _mergeRatio(v.매출액, v.덤금액);
+    if (withStores){ v.stores = mergeStoreTree(v._storeLists); delete v._storeLists; }
+    return v;
+  });
+  out.sort(function(a,b){ return b.덤금액 - a.덤금액; });
+  return out;
+}
+function mergeStoreTree(lists){
+  var map = {}, order = [];
+  lists.forEach(function(arr){
+    (arr||[]).forEach(function(s){
+      if (!(s.매장명 in map)){ map[s.매장명] = {매장명:s.매장명, 매출액:0, 덤금액:0, _skuLists:[]}; order.push(s.매장명); }
+      map[s.매장명].매출액 += s.매출액||0; map[s.매장명].덤금액 += s.덤금액||0;
+      map[s.매장명]._skuLists.push(s.skus||[]);
+    });
+  });
+  var out = order.map(function(k){
+    var v = map[k]; v.비율 = _mergeRatio(v.매출액, v.덤금액);
+    v.skus = mergeSkuLists(v._skuLists, false); delete v._skuLists; return v;
+  });
+  out.sort(function(a,b){ return b.덤금액 - a.덤금액; });
+  return out;
+}
+function mergeCatLists(lists){
+  var map = {}, order = [];
+  lists.forEach(function(arr){
+    (arr||[]).forEach(function(c){
+      if (!(c.name in map)){ map[c.name] = {name:c.name, 매출액:0, 덤금액:0, _skuLists:[]}; order.push(c.name); }
+      map[c.name].매출액 += c.매출액||0; map[c.name].덤금액 += c.덤금액||0;
+      map[c.name]._skuLists.push(c.skus||[]);
+    });
+  });
+  var out = order.map(function(k){
+    var v = map[k]; v.비율 = _mergeRatio(v.매출액, v.덤금액);
+    v.skus = mergeSkuLists(v._skuLists, true); delete v._skuLists; return v;
+  });
+  out.sort(function(a,b){ return b.덤금액 - a.덤금액; });
+  return out;
+}
+function mergeDealerDays(dayPayloads, meta){
+  var t = _sumLeaf(dayPayloads.map(function(d){ return {매출액:d.총매출액||0, 덤금액:d.총덤금액||0}; }));
+  return {
+    대리점코드: meta.code, 대리점명: meta.name, 기간: meta.기간,
+    총매출액: t.매출액, 총덤금액: t.덤금액, 총비율: t.비율,
+    cats: mergeCatLists(dayPayloads.map(function(d){ return d.cats||[]; })),
+    stores: mergeStoreTree(dayPayloads.map(function(d){ return d.stores||[]; })),
+  };
+}
+
+/* ── 관리자 권역 병합 ── */
+var SUPER_REGION_MAP = {
+  "수도권":"서울・경기・강원", "강원권":"서울・경기・강원",
+  "충청권":"충청・전라", "전라권":"충청・전라", "전남권":"충청・전라", "전북권":"충청・전라",
+  "경상권":"경상・제주", "경북권":"경상・제주", "경남권":"경상・제주", "제주권":"경상・제주",
+};
+var SUPER_REGION_ORDER = ["서울・경기・강원","충청・전라","경상・제주","기타"];
+function mergeAdminDays(dayBundles){
+  var map = {};
+  dayBundles.forEach(function(dayObj){
+    Object.keys(dayObj).forEach(function(code){
+      var d = dayObj[code];
+      if (!map[code]) map[code] = {대리점코드:code, 대리점명:d.대리점명, 관할지역:d.관할지역, 매출액:0, 덤금액:0};
+      map[code].매출액 += d.총매출액||0; map[code].덤금액 += d.총덤금액||0;
+    });
+  });
+  return Object.keys(map).map(function(code){
+    var v = map[code]; v.비율 = _mergeRatio(v.매출액, v.덤금액); return v;
+  });
+}
+function buildRegionsFromDealerTotals(dealerTotals, periodLabel){
+  var regionMap = {}; var totalSale=0, totalDum=0;
+  dealerTotals.forEach(function(d){
+    if (!(d.매출액 || d.덤금액)) return;   // [버그수정] 빈 대리점 제외
+    totalSale += d.매출액; totalDum += d.덤금액;
+    var region = SUPER_REGION_MAP[d.관할지역] || "기타";
+    if (!regionMap[region]) regionMap[region] = {매출액:0, 덤금액:0, dealers:[]};
+    regionMap[region].매출액 += d.매출액; regionMap[region].덤금액 += d.덤금액;
+    regionMap[region].dealers.push({대리점코드:d.대리점코드, 대리점명:d.대리점명, 총매출액:d.매출액, 총덤금액:d.덤금액, 총비율:d.비율});
+  });
+  var regions = [];
+  SUPER_REGION_ORDER.forEach(function(name){
+    if (!(name in regionMap)) return;
+    var rg = regionMap[name];
+    rg.dealers.sort(function(a,b){ return b.총덤금액 - a.총덤금액; });
+    regions.push({name:name, 매출액:rg.매출액, 덤금액:rg.덤금액, 비율:_mergeRatio(rg.매출액, rg.덤금액), dealers:rg.dealers});
+  });
+  return {ok:true, 기간:periodLabel, 총매출액:totalSale, 총덤금액:totalDum, 총비율:_mergeRatio(totalSale, totalDum), regions:regions};
+}
+
+/* ── 상단 스탯 갱신 ── */
+function updateStats(data){
+  document.getElementById("statSales").textContent = fmtWon(data.총매출액);
+  document.getElementById("statDum").textContent = fmtWon(data.총덤금액);
+  var rc = ratioClass(data.총비율);
+  var rEl = document.getElementById("statRatio");
+  rEl.textContent = fmtRatio(data.총비율) || "-";
+  rEl.className = "stat-val ratio " + (rc==="na"?"":rc);
+  var limit = (data.총매출액||0)*LIMIT_RATE;
+  var over = (data.총덤금액||0) - limit;
+  var pct = limit ? (data.총덤금액/limit*100) : null;
+  var lEl = document.getElementById("statLimit");
+  lEl.textContent = pct!==null ? pct.toFixed(0)+"%" : "-";
+  lEl.className = "stat-val " + (pct===null?"":(pct<=100?"ok":(pct<=200?"warn":"over")));
+  document.getElementById("statLimitSub").textContent =
+    limit ? (over>0 ? "한도초과 "+fmtWon(over) : "한도내 "+fmtWon(-over)+" 여유") : "";
+}
+
+function renderDashboard(data){
+  DUM = data;
+  CUR_DEALER_CODE = data.대리점코드;
+  SEARCH_IDX = null;
+  var periodHtml = data.기간 ? " <span class='hdr-period'>(기간 : " + data.기간 + ")</span>" : "";
+  document.getElementById("hdrName").innerHTML = data.대리점명 + periodHtml;
+  updateStats(data);
+  document.getElementById("adminBackBtn").classList.toggle("hidden", !isAdmin());
+  loadTrend(data.대리점코드);
+  if (PROMO_OPEN_ON_LOAD){ PROMO_OPEN_ON_LOAD = false; showPromoView(); } else showCatRoot();
+  promoEnsureForBadges();
+  showView("dashView");
+}
+
+function loadData(token, code){
+  var url = API + "/dum-data?token=" + encodeURIComponent(token);
+  if (code) url += "&code=" + encodeURIComponent(code);
+  fetch(url)
+    .then(function(r){
+      if (r.status===401){ clearSession(); showView("loginView"); throw new Error("expired"); }
+      return r.json();
+    })
+    .then(function(data){
+      if (data.ok===false){
+        document.getElementById("loginMsg").textContent = data.message || "오류가 발생했습니다";
+        if (!isAdmin()){ clearSession(); showView("loginView"); }
+        return;
+      }
+      CUR_MODE = "cat";
+      renderDashboard(data);
+    })
+    .catch(function(){});
+}
+
+function applyDashCustomRange(){
+  var range = drRange(document.getElementById("dashDrMonth"), document.getElementById("dashDrFrom"), document.getElementById("dashDrTo"));
+  if (!range) return;
+  var token = localStorage.getItem("dumToken");
+  var btn = document.getElementById("dashDrGo");
+  var t0 = btn.textContent; btn.disabled = true; btn.textContent = "불러오는 중...";
+  var url = API + "/dum-bundle?token=" + encodeURIComponent(token) + "&ym=" + range.ym + "&days=" + range.days.join(",");
+  if (CUR_DEALER_CODE) url += "&code=" + encodeURIComponent(CUR_DEALER_CODE);
+  fetch(url).then(function(r){ return r.json(); })
+    .then(function(res){
+      btn.disabled = false; btn.textContent = t0;
+      if (!res.ok){ alert(res.message || "조회 실패"); return; }
+      var keys = Object.keys(res.bundle);
+      var dayList = keys.map(function(k){ var v=res.bundle[k]; v._day=parseInt(k); return v; });
+      dayList.sort(function(a,b){ return a._day-b._day; });
+      var merged = mergeDealerDays(dayList, { code: CUR_DEALER_CODE, name: DUM.대리점명, 기간: drPeriodLabel(range) });
+      DUM = merged; SEARCH_IDX = null;
+      document.getElementById("hdrName").innerHTML = merged.대리점명 + " <span class='hdr-period'>(기간 : " + merged.기간 + ")</span>";
+      updateStats(merged);
+      setTrendFromBundle(dayList);
+      if (CUR_MODE === "store") showStoreRoot();
+      else if (CUR_MODE === "limit") showLimitView();
+      else if (CUR_MODE === "promo") showPromoView();
+      else showCatRoot();
+      promoEnsureForBadges();
+    })
+    .catch(function(){ btn.disabled = false; btn.textContent = t0; alert("기간 데이터를 불러오지 못했습니다"); });
+}
+document.getElementById("dashDrGo").addEventListener("click", applyDashCustomRange);
+
+/* ══ 엑셀 다운로드 (개선 기능) ══ */
+function sheetFromAOA(aoa){ return XLSX.utils.aoa_to_sheet(aoa); }
+function downloadDealerExcel(){
+  if (!DUM || typeof XLSX==="undefined"){ alert("엑셀 라이브러리를 불러오지 못했습니다"); return; }
+  var wb = XLSX.utils.book_new();
+  var limit = (DUM.총매출액||0)*LIMIT_RATE;
+  // 요약
+  var s1 = [
+    ["대리점", DUM.대리점명], ["기간", DUM.기간||""],
+    ["총매출액", DUM.총매출액||0], ["총덤금액", DUM.총덤금액||0],
+    ["매출대비 덤율(%)", DUM.총비율], ["한도(매출×3.8%)", limit],
+    ["한도초과액", (DUM.총덤금액||0)-limit],
+  ];
+  XLSX.utils.book_append_sheet(wb, sheetFromAOA(s1), "요약");
+  // 품목상세
+  var s2 = [["소분류","SKU품명","품번","매출액","덤금액","덤율(%)","한도","초과액"]];
+  (DUM.cats||[]).forEach(function(cat){
+    (cat.skus||[]).forEach(function(sk){
+      var lim=(sk.매출액||0)*LIMIT_RATE;
+      s2.push([cat.name, sk.품명, sk.품번, sk.매출액||0, sk.덤금액||0, sk.비율, lim, (sk.덤금액||0)-lim]);
+    });
+  });
+  XLSX.utils.book_append_sheet(wb, sheetFromAOA(s2), "품목별");
+  // 매장별
+  var s3 = [["매장명","매출액","덤금액","덤율(%)","한도","초과액"]];
+  (DUM.stores||[]).forEach(function(st){
+    var lim=(st.매출액||0)*LIMIT_RATE;
+    s3.push([st.매장명, st.매출액||0, st.덤금액||0, st.비율, lim, (st.덤금액||0)-lim]);
+  });
+  XLSX.utils.book_append_sheet(wb, sheetFromAOA(s3), "매장별");
+  // 한도초과 순위
+  var flat = collectSkusFlat().filter(function(x){return x.초과액>0;}).sort(function(a,b){return b.초과액-a.초과액;});
+  var s4 = [["순위","SKU품명","소분류","매출액","덤금액","덤율(%)","한도","초과액"]];
+  flat.forEach(function(x,i){ s4.push([i+1,x.품명,x.소분류,x.매출액,x.덤금액,x.비율,x.한도,x.초과액]); });
+  XLSX.utils.book_append_sheet(wb, sheetFromAOA(s4), "한도초과");
+  var safe = (DUM.대리점명||"대리점").replace(/[\\\/:*?"<>|]/g,"_");
+  XLSX.writeFile(wb, "덤등록현황_"+safe+"_"+(DUM.기간||"").replace(/[ ~]/g,"")+".xlsx");
+}
+document.getElementById("excelBtn").addEventListener("click", downloadDealerExcel);
+
+function downloadPickerExcel(){
+  if (!PICKER_DATA || typeof XLSX==="undefined"){ alert("엑셀 라이브러리를 불러오지 못했습니다"); return; }
+  var wb = XLSX.utils.book_new();
+  var s1 = [["권역","매출액","덤금액","덤율(%)","대리점수"]];
+  (PICKER_DATA.regions||[]).forEach(function(r){ s1.push([r.name, r.매출액, r.덤금액, r.비율, r.dealers.length]); });
+  s1.push(["전체합계", PICKER_DATA.총매출액, PICKER_DATA.총덤금액, PICKER_DATA.총비율, ""]);
+  XLSX.utils.book_append_sheet(wb, sheetFromAOA(s1), "권역요약");
+  var s2 = [["권역","대리점코드","대리점명","매출액","덤금액","덤율(%)","한도","초과액"]];
+  (PICKER_DATA.regions||[]).forEach(function(r){
+    r.dealers.forEach(function(d){
+      var lim=(d.총매출액||0)*LIMIT_RATE;
+      s2.push([r.name, d.대리점코드, d.대리점명, d.총매출액, d.총덤금액, d.총비율, lim, (d.총덤금액||0)-lim]);
+    });
+  });
+  XLSX.utils.book_append_sheet(wb, sheetFromAOA(s2), "대리점별");
+  XLSX.writeFile(wb, "덤등록현황_전체_"+(PICKER_DATA.기간||"").replace(/[ ~]/g,"")+".xlsx");
+}
+
+/* ── 관리자 권역 → 대리점 ── */
+var PICKER_DATA = null, PICKER_REGION_IDX = null;
+function showPickerRegions(){
+  PICKER_REGION_IDX = null;
+  document.getElementById("pickerTitle").textContent = "권역을 선택해주세요";
+  document.getElementById("pickerBackBtn").classList.add("hidden");
+  document.getElementById("pickerSearchWrap").classList.add("hidden");
+  document.getElementById("pickerResetResult").classList.add("hidden");
+  document.getElementById("pickerStatSalesLbl").textContent = "전체 매출액";
+  document.getElementById("pickerStatDumLbl").textContent = "전체 덤금액";
+  document.getElementById("pickerStatSales").textContent = fmtWon(PICKER_DATA.총매출액);
+  document.getElementById("pickerStatDum").textContent = fmtWon(PICKER_DATA.총덤금액);
+  document.getElementById("pickerStatRatio").textContent = fmtRatio(PICKER_DATA.총비율) || "-";
+  var body = document.getElementById("pickerBody");
+  var regions = PICKER_DATA.regions || [];
+  if (!regions.length){ body.innerHTML = "<div class='empty-msg'>데이터가 없습니다</div>"; return; }
+  body.innerHTML = regions.map(function(r, i){
+    var rc = ratioClass(r.비율);
+    return "<div class='pk-row region-row' data-idx='" + i + "'>"
+      + "<div class='pk-name'>" + r.name + " (" + r.dealers.length + "개)</div>"
+      + "<div class='pk-stats'><span>매출 " + fmtWon(r.매출액) + "</span>"
+      + "<span class='pk-dum'>덤 " + fmtWon(r.덤금액) + "</span><span class='pk-ratio "+rc+"'>" + (fmtRatio(r.비율)||"-") + "</span></div>"
+      + "<span class='pk-arrow'>›</span></div>";
+  }).join("");
+  body.querySelectorAll(".pk-row").forEach(function(row){
+    row.addEventListener("click", function(){ showPickerDealers(parseInt(row.getAttribute("data-idx"))); });
+  });
+}
+function showPickerDealers(regionIdx){
+  PICKER_REGION_IDX = regionIdx;
+  var region = PICKER_DATA.regions[regionIdx];
+  document.getElementById("pickerTitle").textContent = region.name;
+  document.getElementById("pickerBackBtn").classList.remove("hidden");
+  document.getElementById("pickerSearchWrap").classList.remove("hidden");
+  document.getElementById("pickerResetResult").classList.add("hidden");
+  document.getElementById("pickerSearch").value = "";
+  document.getElementById("pickerStatSalesLbl").textContent = region.name + " 매출액";
+  document.getElementById("pickerStatDumLbl").textContent = region.name + " 덤금액";
+  document.getElementById("pickerStatSales").textContent = fmtWon(region.매출액);
+  document.getElementById("pickerStatDum").textContent = fmtWon(region.덤금액);
+  document.getElementById("pickerStatRatio").textContent = fmtRatio(region.비율) || "-";
+  renderPickerDealerList("");
+}
+function renderPickerDealerList(filterText){
+  var region = PICKER_DATA.regions[PICKER_REGION_IDX];
+  var body = document.getElementById("pickerBody");
+  var f = (filterText || "").trim().toLowerCase();
+  var list = region.dealers.filter(function(d){
+    if (!f) return true;
+    return (d.대리점명||"").toLowerCase().indexOf(f) >= 0 || (d.대리점코드||"").toLowerCase().indexOf(f) >= 0;
+  });
+  if (!list.length){ body.innerHTML = "<div class='empty-msg'>검색 결과가 없습니다</div>"; return; }
+  body.innerHTML = list.map(function(d, i){
+    var rc = ratioClass(d.총비율);
+    var badge = (!f && i<3) ? "<span class='rank-badge top'>"+(i+1)+"</span>" : "";
+    return "<div class='pk-row' data-code='" + d.대리점코드 + "'>"
+      + "<div class='pk-name'>" + badge + d.대리점명 + "</div>"
+      + "<div class='pk-stats'><span>매출 " + fmtWon(d.총매출액) + "</span>"
+      + "<span class='pk-dum'>덤 " + fmtWon(d.총덤금액) + "</span><span class='pk-ratio "+rc+"'>" + (fmtRatio(d.총비율)||"-") + "</span></div>"
+      + (isSuper() ? "<button class='pk-reset-btn' data-code='" + d.대리점코드 + "' data-name='" + d.대리점명 + "'>비번 재발급</button>" : "")
+      + "</div>";
+  }).join("");
+  body.querySelectorAll(".pk-row").forEach(function(row){
+    row.addEventListener("click", function(){
+      var token = localStorage.getItem("dumToken");
+      showView("loadingView");
+      loadData(token, row.getAttribute("data-code"));
+    });
+  });
+  body.querySelectorAll(".pk-reset-btn").forEach(function(btn){
+    btn.addEventListener("click", function(e){
+      e.stopPropagation();
+      var code = btn.getAttribute("data-code"), name = btn.getAttribute("data-name");
+      if (!confirm(name + "(" + code + ")의 비밀번호를 새로 발급할까요?\n기존 비밀번호는 더 이상 사용할 수 없습니다.")) return;
+      adminResetPw(code);
+    });
+  });
+}
+document.getElementById("pickerBackBtn").addEventListener("click", showPickerRegions);
+document.getElementById("pickerSearch").addEventListener("input", function(){ renderPickerDealerList(this.value); });
+document.getElementById("pickerExcelBtn").addEventListener("click", downloadPickerExcel);
+
+/* ── 원본 웹 데이터 연동 (관리자) ── */
+/* ── 제목 옆 버전 표시 (최신 · MM.DD) ── */
+function refreshVerTag(){
+  fetch(API + "/dum-ver").then(function(r){ return r.json(); }).then(function(res){
+    var t = String(res.time || ""), m = t.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/);
+    if (!m) return;
+    var when = new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5]);
+    var fresh = (Date.now() - when.getTime()) < 6*3600*1000;
+    var label = fresh ? "(최신 · " + m[2] + "." + m[3] + ")" : "(" + m[2] + "." + m[3] + " 기준)";
+    document.querySelectorAll(".ver-tag").forEach(function(el){
+      el.textContent = label; el.classList.toggle("stale", !fresh);
+      el.title = "원본 덤등록현황에서 마지막으로 가져온 시각: " + t;
+    });
+    document.title = "농협식품 덤등록현황 " + label;
+  }).catch(function(){});
+}
+refreshVerTag();
+setInterval(refreshVerTag, 10*60*1000);
+
+function refreshSyncStatus(){
+  var el = document.getElementById("syncStatus");
+  if (!el) return;
+  var token = localStorage.getItem("dumToken");
+  fetch(API + "/dum-sync-status?token=" + encodeURIComponent(token))
+    .then(function(r){ return r.json(); })
+    .then(function(res){
+      if (res.job && res.job.running){
+        el.textContent = "⏳ K-System 업데이트 중: " + (res.job.message || "");
+      } else if (res.time){
+        var mark = res.ok_flag===false ? "⚠️ " : "";
+        el.textContent = mark + "최근 업데이트(K-System): " + res.time + (res.through ? " · 실적 " + String(res.through).slice(5).replace("-","/") + "까지" : "");
+      } else {
+        el.textContent = "연동 대기";
+      }
+    }).catch(function(){});
+}
+document.getElementById("syncBtn").addEventListener("click", function(){
+  var btn = this, t0 = btn.textContent;
+  var token = localStorage.getItem("dumToken");
+  btn.disabled = true; btn.textContent = "업데이트 중...";
+  fetch(API + "/dum-sync", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({token:token})
+  }).then(function(r){ return r.json(); })
+    .then(function(res){
+      alert(res.message || (res.ok ? "업데이트를 시작했습니다" : "업데이트 실패"));
+      if (!res.ok){ btn.disabled=false; btn.textContent=t0; return; }
+      // K-System 수집·일자 자료·자체행사 계산까지 2~4분 — 끝나면 목록 새로고침
+      var tries = 0, started = false;
+      var iv = setInterval(function(){
+        tries++;
+        fetch(API + "/dum-sync-status?token=" + encodeURIComponent(token)).then(function(r){ return r.json(); }).then(function(st){
+          var run = st.job && st.job.running; if (run) started = true;
+          refreshSyncStatus();
+          if ((started && !run) || tries >= 72){ clearInterval(iv); btn.disabled=false; btn.textContent=t0;
+            showPicker(localStorage.getItem("dumToken")); }
+        }).catch(function(){});
+      }, 5000);
+    })
+    .catch(function(){ alert("서버에 연결할 수 없습니다"); btn.disabled=false; btn.textContent=t0; });
+});
+
+function adminResetPw(code){
+  var token = localStorage.getItem("dumToken");
+  fetch(API + "/dum-admin-reset-pw", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({token:token, code:code})
+  }).then(function(r){ return r.json(); })
+    .then(function(res){
+      if (!res.ok){ alert(res.message || "재발급 실패"); return; }
+      document.getElementById("rrName").textContent = res.name + "(" + code + ") 새 비밀번호";
+      document.getElementById("rrPw").textContent = res.newPw;
+      document.getElementById("pickerResetResult").classList.remove("hidden");
+      document.getElementById("pickerResetResult").scrollIntoView({behavior:"smooth"});
+    })
+    .catch(function(){ alert("서버에 연결할 수 없습니다"); });
+}
+document.getElementById("rrCloseBtn").addEventListener("click", function(){
+  document.getElementById("pickerResetResult").classList.add("hidden");
+});
+function showPicker(token){
+  showView("loadingView");
+  fetch(API + "/dum-list?token=" + encodeURIComponent(token))
+    .then(function(r){ return r.json(); })
+    .then(function(res){
+      if (!res.ok){ clearSession(); showView("loginView"); return; }
+      PICKER_DATA = res;
+      document.getElementById("pickerPeriod").textContent = res.기간 ? "기간 : " + res.기간 : "";
+      showPickerRegions();
+      applyRoleUi();
+      showView("pickerView");
+      refreshSyncStatus();
+      if (location.hash === "#promo") showPromoAdmin();   // 바로가기: .../#promo
+    })
+    .catch(function(){ clearSession(); showView("loginView"); });
+}
+function applyPickerCustomRange(){
+  var range = drRange(document.getElementById("pickerDrMonth"), document.getElementById("pickerDrFrom"), document.getElementById("pickerDrTo"));
+  if (!range) return;
+  var token = localStorage.getItem("dumToken");
+  var btn = document.getElementById("pickerDrGo");
+  var t0 = btn.textContent; btn.disabled = true; btn.textContent = "불러오는 중...";
+  fetch(API + "/dum-bundle?token=" + encodeURIComponent(token) + "&ym=" + range.ym + "&days=" + range.days.join(","))
+    .then(function(r){ return r.json(); })
+    .then(function(res){
+      btn.disabled = false; btn.textContent = t0;
+      if (!res.ok){ alert(res.message || "조회 실패"); return; }
+      var dayList = Object.keys(res.bundle).map(function(k){ return res.bundle[k]; });
+      var dealerTotals = mergeAdminDays(dayList);
+      PICKER_DATA = buildRegionsFromDealerTotals(dealerTotals, drPeriodLabel(range));
+      document.getElementById("pickerPeriod").textContent = "기간 : " + PICKER_DATA.기간;
+      if (PICKER_REGION_IDX !== null && PICKER_REGION_IDX < PICKER_DATA.regions.length) showPickerDealers(PICKER_REGION_IDX);
+      else showPickerRegions();
+    })
+    .catch(function(){ btn.disabled = false; btn.textContent = t0; alert("기간 데이터를 불러오지 못했습니다"); });
+}
+document.getElementById("pickerDrGo").addEventListener("click", applyPickerCustomRange);
+
+/* ── 로그인 ── */
+document.getElementById("loginBtn").addEventListener("click", function(){
+  var id = document.getElementById("idInput").value.trim();
+  var pw = document.getElementById("pwInput").value.trim();
+  var msg = document.getElementById("loginMsg");
+  msg.textContent = "";
+  if (!id || !pw){ msg.textContent = "아이디와 비밀번호를 입력해주세요"; return; }
+  fetch(API + "/dum-login", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({id:id, pw:pw})
+  }).then(function(r){ return r.json(); })
+    .then(function(res){
+      if (!res.ok){ msg.textContent = res.message || "로그인 실패"; return; }
+      saveSession(res.token, id, res.name, res.role);
+      ensureDayManifest(res.token);
+      if (res.role === "admin") showPicker(res.token);
+      else { showView("loadingView"); loadData(res.token); }
+    })
+    .catch(function(){ msg.textContent = "서버에 연결할 수 없습니다"; });
+});
+document.getElementById("pwInput").addEventListener("keydown", function(e){
+  if (e.key === "Enter") document.getElementById("loginBtn").click();
+});
+function doLogout(){
+  clearSession();
+  document.getElementById("idInput").value = "";
+  document.getElementById("pwInput").value = "";
+  showView("loginView");
+}
+document.getElementById("logoutBtn").addEventListener("click", doLogout);
+document.getElementById("pickerLogoutBtn").addEventListener("click", doLogout);
+document.getElementById("adminBackBtn").addEventListener("click", function(){
+  if (PICKER_DATA && PICKER_REGION_IDX !== null){ showView("pickerView"); showPickerDealers(PICKER_REGION_IDX); }
+  else showPicker(localStorage.getItem("dumToken"));
+});
+
+/* ── 비밀번호 찾기 ── */
+document.getElementById("gotoFindPwBtn").addEventListener("click", function(){
+  document.getElementById("findIdInput").value = "";
+  document.getElementById("findNameInput").value = "";
+  document.getElementById("findPwMsg").textContent = "";
+  document.getElementById("findPwResult").classList.add("hidden");
+  showView("pwFindView");
+});
+document.getElementById("findPwBackBtn").addEventListener("click", function(){ showView("loginView"); });
+document.getElementById("findPwGoLoginBtn").addEventListener("click", function(){
+  document.getElementById("idInput").value = document.getElementById("findIdInput").value.trim();
+  document.getElementById("pwInput").value = "";
+  showView("loginView");
+});
+document.getElementById("findPwBtn").addEventListener("click", function(){
+  var id = document.getElementById("findIdInput").value.trim();
+  var name = document.getElementById("findNameInput").value.trim();
+  var msg = document.getElementById("findPwMsg");
+  msg.textContent = "";
+  if (!id || !name){ msg.textContent = "아이디와 대리점명을 입력해주세요"; return; }
+  fetch(API + "/dum-find-pw", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({id:id, name:name})
+  }).then(function(r){ return r.json(); })
+    .then(function(res){
+      if (!res.ok){ msg.textContent = res.message || "확인할 수 없습니다"; return; }
+      document.getElementById("findPwNewVal").textContent = res.newPw;
+      document.getElementById("findPwResult").classList.remove("hidden");
+    })
+    .catch(function(){ msg.textContent = "서버에 연결할 수 없습니다"; });
+});
+
+/* ── 비밀번호 변경 ── */
+var PW_RETURN_VIEW = "dashView";
+function openPwChange(fromView){
+  PW_RETURN_VIEW = fromView;
+  document.getElementById("curPwInput").value = "";
+  document.getElementById("newPwInput").value = "";
+  document.getElementById("newPwInput2").value = "";
+  document.getElementById("changePwMsg").textContent = "";
+  document.getElementById("changePwMsg").style.color = "#dc2626";
+  showView("pwChangeView");
+}
+document.getElementById("pwHdrBtn").addEventListener("click", function(){ openPwChange("dashView"); });
+document.getElementById("pickerPwHdrBtn").addEventListener("click", function(){ openPwChange("pickerView"); });
+document.getElementById("changePwBackBtn").addEventListener("click", function(){ showView(PW_RETURN_VIEW); });
+document.getElementById("changePwBtn").addEventListener("click", function(){
+  var curPw = document.getElementById("curPwInput").value.trim();
+  var newPw = document.getElementById("newPwInput").value.trim();
+  var newPw2 = document.getElementById("newPwInput2").value.trim();
+  var msg = document.getElementById("changePwMsg");
+  msg.textContent = "";
+  if (!curPw || !newPw || !newPw2){ msg.textContent = "모든 항목을 입력해주세요"; return; }
+  if (newPw.length < 4){ msg.textContent = "새 비밀번호는 4자 이상으로 입력해주세요"; return; }
+  if (newPw !== newPw2){ msg.textContent = "새 비밀번호가 서로 다릅니다"; return; }
+  var token = localStorage.getItem("dumToken");
+  fetch(API + "/dum-change-pw", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({token:token, cur_pw:curPw, new_pw:newPw})
+  }).then(function(r){ return r.json(); })
+    .then(function(res){
+      if (!res.ok){ msg.textContent = res.message || "변경 실패"; return; }
+      msg.style.color = "#16a34a";
+      msg.textContent = "비밀번호가 변경되었습니다";
+      setTimeout(function(){ showView(PW_RETURN_VIEW); }, 1200);
+    })
+    .catch(function(){ msg.textContent = "서버에 연결할 수 없습니다"; });
+});
+
+/* ══ 자체행사(대리점 행사 취합양식) 강도 판정 — K-System 원자료 기반 (promo.py) ══ */
+// 기간 기준 (2026-09-25 확정): month = 해당 월 1일~말일 / event = 행사리스트 기간(1차 시작~2차 끝) / custom = 일자 직접 선택
+// month·event 는 서버가 매일 미리 계산해 두고, custom 은 고른 일자로 서버가 즉석 계산한다.
+var PROMO = { months: null, ym: null, data: null, dealerCode: null, mode: "month", from: "", to: "" };
+try { var _pm = localStorage.getItem("dumPromoMode2"); if (_pm === "event" || _pm === "month") PROMO.mode = _pm; localStorage.removeItem("dumPromoMode"); } catch(e){}
+function promoMonthRange(ym){
+  var y = parseInt(ym.slice(0,4),10), m = parseInt(ym.slice(5,7),10), last = new Date(y, m, 0).getDate();
+  return [ym + "-01", ym + "-" + (last<10?"0":"") + last];
+}
+function promoSetMode(m){
+  PROMO.mode = m; PROMO.data = null;
+  if (m === "custom" && !PROMO.from && PROMO.ym){ var r = promoMonthRange(PROMO.ym); PROMO.from = r[0]; PROMO.to = r[1]; }
+  try { if (m !== "custom") localStorage.setItem("dumPromoMode2", m); } catch(e){}
+}
+function promoPeriodCtl(prefix){
+  var h = "<select id='"+prefix+"Mode'>"
+    + "<option value='month'"+(PROMO.mode==="month"?" selected":"")+">해당 월 (1일~말일)</option>"
+    + "<option value='event'"+(PROMO.mode==="event"?" selected":"")+">행사리스트 기간 (1차 시작~2차 끝)</option>"
+    + "<option value='custom'"+(PROMO.mode==="custom"?" selected":"")+">일자 직접 선택</option></select>";
+  if (PROMO.mode === "custom")
+    h += "<input type='date' id='"+prefix+"From' value='"+promoEsc(PROMO.from)+"'><span class='pv-sep'>~</span>"
+      +  "<input type='date' id='"+prefix+"To' value='"+promoEsc(PROMO.to)+"'>"
+      +  "<button class='tool-btn' id='"+prefix+"Go'>조회</button>";
+  return h;
+}
+function promoBindPeriod(prefix, rerender){
+  var md = document.getElementById(prefix+"Mode");
+  if (md) md.addEventListener("change", function(){ promoSetMode(this.value); rerender(); });
+  var go = document.getElementById(prefix+"Go");
+  if (go) go.addEventListener("click", function(){
+    var f = document.getElementById(prefix+"From").value, t = document.getElementById(prefix+"To").value;
+    if (!f || !t || f > t){ alert("시작일과 종료일을 확인해주세요"); return; }
+    PROMO.from = f; PROMO.to = t; PROMO.data = null; rerender();
+  });
+}
+var PROMO_FILTER = "all";
+var PROMO_OPEN_ON_LOAD = false;
+function promoYmOfDum(){
+  var m = String((DUM && DUM.기간) || "").match(/^(\d{2})\.(\d{1,2})\./);
+  return m ? ("20" + m[1] + "-" + (m[2].length<2?"0":"") + m[2]) : null;
+}
+function promoFmtQ(n){ return (n===null||n===undefined) ? "-" : (Math.round(n*10)/10).toLocaleString("ko-KR"); }
+function promoEsc(s){ return String(s===null||s===undefined?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
+function promoNorm(s){ return String(s||"").replace(/\s|\(소매\)/g, ""); }
+function promoBadgeHtml(verdict, text){
+  var cls = verdict==="초과" ? "over" : (verdict==="정상" ? "ok" : "unused");
+  return "<span class='pv-badge "+cls+"' title='자체행사(취합양식) 강도 판정'>" + promoEsc(text) + "</span>";
+}
+function promoLoadMonths(cb){
+  if (PROMO.months) return cb(PROMO.months);
+  fetch(API + "/dum-promo-months?token=" + encodeURIComponent(localStorage.getItem("dumToken")))
+    .then(function(r){ return r.json(); })
+    .then(function(res){ PROMO.months = (res && res.months) || []; PROMO.fetch = res.fetch; PROMO.job = res.job; cb(PROMO.months); })
+    .catch(function(){ cb([]); });
+}
+function promoChangeMonth(ym){
+  PROMO.ym = ym; PROMO.data = null;
+  if (PROMO.mode === "custom"){ var r = promoMonthRange(ym); PROMO.from = r[0]; PROMO.to = r[1]; }
+}
+function promoPickYm(months){
+  var want = PROMO.ym || promoYmOfDum();
+  return (want && months.indexOf(want) >= 0) ? want : (months[0] || null);
+}
+// code 있으면 그 대리점 행사 목록, 없으면(관리자) 전체 요약
+function promoLoad(ym, code, cb){
+  var url = API + "/dum-promo?token=" + encodeURIComponent(localStorage.getItem("dumToken")) + "&ym=" + encodeURIComponent(ym) + "&mode=" + PROMO.mode;
+  if (PROMO.mode === "custom") url += "&from=" + encodeURIComponent(PROMO.from) + "&to=" + encodeURIComponent(PROMO.to);
+  if (code) url += "&code=" + encodeURIComponent(code);
+  fetch(url).then(function(r){ return r.json(); }).then(cb).catch(function(){ cb({ok:false, message:"자체행사 자료를 불러오지 못했습니다"}); });
+}
+// 품목·매장 행 옆 배지용: 현재 대리점·현재 달 자료를 조용히 받아 둠
+function promoEnsureForBadges(){
+  if (!CUR_DEALER_CODE) return;
+  promoLoadMonths(function(months){
+    var ym = promoPickYm(months);
+    if (!ym) return;
+    if (PROMO.data && PROMO.ym === ym && PROMO.dealerCode === CUR_DEALER_CODE && PROMO.data.mode === PROMO.mode) return;
+    if (PROMO.mode === "custom" && !PROMO.from) return;
+    promoLoad(ym, CUR_DEALER_CODE, function(res){
+      if (!res || !res.ok) return;
+      PROMO.ym = ym; PROMO.data = res; PROMO.dealerCode = CUR_DEALER_CODE;
+      if (EX.stack.length && CUR_MODE !== "promo" && CUR_MODE !== "limit") EX.stack[EX.stack.length-1].fn();   // 배지 반영
+    });
+  });
+}
+function promoTargetsFor(pcode){
+  if (!PROMO.data || PROMO.dealerCode !== CUR_DEALER_CODE || !pcode) return [];
+  return (PROMO.data.targets || []).filter(function(t){ return t.pcode === String(pcode); });
+}
+function promoWorst(ts){
+  return ts.some(function(t){ return t.verdict==="초과"; }) ? "초과" : (ts.some(function(t){ return t.verdict==="정상"; }) ? "정상" : "미사용");
+}
+function promoSkuBadge(pcode){
+  var ts = promoTargetsFor(pcode);
+  if (!ts.length) return "";
+  var v = promoWorst(ts), ints = [];
+  ts.forEach(function(t){ var s = t.noDum ? "덤불가" : (t.intensity||"강도?"); if (ints.indexOf(s)<0) ints.push(s); });
+  return promoBadgeHtml(v, "자체 " + ints.slice(0,2).join("·") + (ints.length>2?"…":"") + " " + v);
+}
+function promoStoreBadge(pcode, storeName){
+  var ts = promoTargetsFor(pcode);
+  if (!ts.length) return "";
+  var n = promoNorm(storeName), hit = null;
+  ts.forEach(function(t){ (t.lines||[]).forEach(function(l){ if (!hit && promoNorm(l.store) === n) hit = t; }); });
+  if (!hit) return "";
+  return promoBadgeHtml(hit.verdict, "자체 " + (hit.noDum ? "덤불가" : (hit.intensity||"")) + " " + hit.verdict);
+}
+function promoTargetCard(t, i){
+  var who = t.storeSpec ? (t.isKey ? "핵심매장 " : "") + t.storeSpec : (t.isOther ? "핵심매장 외 전 매장" : "전 매장");
+  var allow = (t.allowQty===null||t.allowQty===undefined) ? "제한없음" : promoFmtQ(t.allowQty) + "개";
+  var lines = (t.lines||[]).map(function(l){
+    return "<div><span>" + promoEsc(l.store) + "</span><span>매출 " + promoFmtQ(l.salesQty) + " · 덤 " + promoFmtQ(l.qty) + "개 (" + fmtWon(l.amt) + ")</span></div>";
+  }).join("") || "<div><span>덤 출고 없음</span></div>";
+  var m = t.manual, key = t.id + "|" + (t.intensity || "");
+  var atag = t.rowId ? "<span class='pv-atag'>직접 추가</span>" : (t.commonId ? "<span class='pv-ctag'>공통: " + promoEsc(t.commonName || "") + "</span>" : "");
+  var mtag = m ? "<span class='pv-mtag'>수기 " + (m.qty !== null && m.qty !== undefined ? "인정 " + promoFmtQ(m.qty) + "개" : "전량 인정") + "</span>" : "";
+  var sm = t.shiftManual, shq = t.shiftQty || 0;
+  if (shq > 0) mtag += "<span class='pv-stag'>↘ 3.8% 한도로 " + promoFmtQ(shq) + "개 · " + fmtWon(t.shiftAmt) + " (" + (t.shiftMode || "자동") + ")</span>";
+  else if (sm) mtag += "<span class='pv-stag'>한도 이동 안 함 (수기)</span>";
+  var canShift = (t.apprBeforeShift || t.approvedQty || 0) > 0;
+  var man = "";
+  if (isAdmin()){
+    man = "<div class='pv-man' data-key='" + promoEsc(key) + "'>"
+      + "<label><input type='checkbox' class='mf'" + (m && m.full && (m.qty === null || m.qty === undefined) ? " checked" : "") + ">전량 인정</label>"
+      + "<span>또는 인정 수량</span><input type='number' class='mq' min='0' step='1' placeholder='개' value='" + (m && m.qty !== null && m.qty !== undefined ? m.qty : "") + "'>"
+      + "<input class='nt' placeholder='메모 (선택)' maxlength='100' value='" + promoEsc(m && m.note || "") + "'>"
+      + "<button class='ms'>저장</button>" + (m ? "<button class='clr mc'>해제</button>" : "")
+      + (t.rowId ? "<button class='clr md' data-rid='" + promoEsc(t.rowId) + "'>직접 추가 행 삭제</button>" : "")
+      + (t.rowId ? "<span class='pv-note' style='margin:0;flex-basis:100%'>직접 추가: " + promoEsc((t.addedBy||"") + " · " + (t.addedAt||"")) + "</span>" : "")
+      + (m ? "<span class='pv-note' style='margin:0;flex-basis:100%'>" + promoEsc((m.byName||m.by) + " · " + m.time + (m.note ? " · " + m.note : "")) + "</span>" : "")
+      + "</div>";
+    if (canShift) man += "<div class='pv-man sh' data-skey='" + promoEsc(key) + "'>"
+      + "<span><b>↘ 3.8% 한도로 옮길 수량</b> (인정 " + promoFmtQ(t.apprBeforeShift != null ? t.apprBeforeShift : t.approvedQty) + "개 중)</span>"
+      + "<input type='number' class='sq' min='0' step='1' placeholder='자동' value='" + (sm ? sm.qty : "") + "'>"
+      + "<button class='ss'>저장</button>" + (sm ? "<button class='clr sa'>자동으로</button>" : "")
+      + "<span class='pv-note' style='margin:0;flex-basis:100%'>" + (sm ? "수기: " + promoEsc((sm.byName||sm.by) + " · " + sm.time) + " · " : "")
+      + "지금 " + (shq > 0 ? promoFmtQ(shq) + "개(" + fmtWon(t.shiftAmt) + ") 한도로 이동" : "이동 없음") + " · 0 = 옮기지 않음, 비우고 저장 = 자동</span></div>";
+  } else if (m && m.note){
+    man = "<div class='pv-note' style='margin:6px 0 0'>수기 조정 메모: " + promoEsc(m.note) + "</div>";
+  }
+  return "<div class='pv-card' data-i='"+i+"'>"
+    + "<div class='t1'>" + (t._showDealer ? "<span class='pv-dl'>" + promoEsc(t.dealer) + "</span>" : "")
+    + promoBadgeHtml(t.verdict, t.verdict) + " " + promoEsc(t.pname || t.pcode) + atag + mtag + "</div>"
+    + "<div class='t2'>" + (t.eventMonth && PROMO.data && PROMO.data.period && (PROMO.data.period.segments||[]).length > 1
+        ? "<b>[" + parseInt(t.eventMonth.slice(5),10) + "월 행사분]</b> " : "") + promoEsc(who) + " · 강도 <b>" + promoEsc(t.noDum ? "개별 덤 불가" : (t.intensity || "-")) + "</b>"
+    + (t.period ? " · " + promoEsc(t.period) : "") + (t.bigo ? "<br>비고: " + promoEsc(t.bigo) : "") + "<br>산식: " + promoEsc(t.basis) + "</div>"
+    + "<div class='t3'><span>매출수량 " + promoFmtQ(t.salesQty) + "</span><span>지원가능 " + allow + "</span>"
+    + "<span>실제 덤 " + promoFmtQ(t.actualQty) + "개 (" + fmtWon(t.actualAmt) + ")</span>"
+    + (shq > 0 ? "<span style='color:#0369a1;font-weight:800'>자체행사 인정 " + promoFmtQ(t.approvedQty) + "개 · 한도로 " + promoFmtQ(shq) + "개</span>" : "")
+    + (t.excessQty>0 ? "<span class='x'>초과 " + promoFmtQ(t.excessQty) + "개 · " + fmtWon(t.excessAmt) + "</span>"
+       : (t.remainQty>0 ? "<span>남은 지원 " + promoFmtQ(t.remainQty) + "개</span>" : ""))
+    + "</div><div class='pv-lines'>" + lines + "</div>" + man + "</div>";
+}
+function promoBindCards(container, ym, rerender){
+  container.querySelectorAll(".pv-card").forEach(function(c){
+    c.addEventListener("click", function(e){ if (e.target.closest(".pv-man")) return; c.classList.toggle("open"); });
+  });
+  container.querySelectorAll(".pv-man:not(.sh)").forEach(function(box){
+    var key = box.getAttribute("data-key"), mf = box.querySelector(".mf"), mq = box.querySelector(".mq");
+    mq.addEventListener("input", function(){ if (mq.value !== "") mf.checked = false; });
+    mf.addEventListener("change", function(){ if (mf.checked) mq.value = ""; });
+    var send = function(full, qty, note){
+      fetch(API + "/dum-promo-manual", {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({token: localStorage.getItem("dumToken"), ym: ym, key: key, full: full, qty: qty, note: note})})
+        .then(function(r){ return r.json(); }).then(function(res){
+          if (!res.ok){ alert(res.message || "저장 실패"); return; }
+          PROMO.data = null; rerender();
+        }).catch(function(){ alert("서버에 연결할 수 없습니다"); });
+    };
+    box.querySelector(".ms").addEventListener("click", function(){
+      var q = mq.value.trim();
+      if (!mf.checked && q === ""){ alert("‘전량 인정’을 체크하거나 인정 수량을 입력해주세요 (없애려면 ‘해제’)"); return; }
+      if (q !== "" && !(+q >= 0)){ alert("수량을 확인해주세요"); return; }
+      send(mf.checked && q === "", q === "" ? null : +q, box.querySelector(".nt").value);
+    });
+    var del = box.querySelector(".md");
+    if (del) del.addEventListener("click", function(){
+      if (!confirm("직접 추가한 이 행사를 삭제할까요? (다시 계산 10~30초)")) return;
+      fetch(API + "/dum-promo-row-del", {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({token: localStorage.getItem("dumToken"), ym: ym, id: del.getAttribute("data-rid")})})
+        .then(function(r){ return r.json(); }).then(function(res){
+          if (!res.ok){ alert(res.message || "삭제 실패"); return; }
+          promoWaitRecalc(rerender);
+        }).catch(function(){ alert("서버에 연결할 수 없습니다"); });
+    });
+    var clr = box.querySelector(".mc");
+    if (clr) clr.addEventListener("click", function(){ if (confirm("수기 조정을 해제하고 강도 계산대로 되돌릴까요?")) send(false, null, ""); });
+  });
+  container.querySelectorAll(".pv-man.sh").forEach(function(box){
+    var key = box.getAttribute("data-skey"), sq = box.querySelector(".sq");
+    var send = function(qty){
+      fetch(API + "/dum-promo-shift", {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({token: localStorage.getItem("dumToken"), ym: ym, key: key, qty: qty})})
+        .then(function(r){ return r.json(); }).then(function(res){
+          if (!res.ok){ alert(res.message || "저장 실패"); return; }
+          PROMO.data = null; rerender();
+        }).catch(function(){ alert("서버에 연결할 수 없습니다"); });
+    };
+    box.querySelector(".ss").addEventListener("click", function(){
+      var q = sq.value.trim();
+      if (q !== "" && !(+q >= 0)){ alert("수량을 확인해주세요"); return; }
+      send(q === "" ? null : +q);
+    });
+    var sa = box.querySelector(".sa");
+    if (sa) sa.addEventListener("click", function(){ send(null); });
+  });
+}
+function promoMonthSelect(months, ym, id){
+  return "<select id='"+id+"'>" + months.map(function(m){
+    return "<option value='"+m+"'"+(m===ym?" selected":"")+">"+parseInt(m.slice(5),10)+"월 자체행사 ("+m.slice(0,4)+")</option>";
+  }).join("") + "</select>";
+}
+function promoPeriodNote(res){
+  var p = res.period || {}, md = function(d){ return String(d||"").slice(5).replace("-","/"); };
+  var mon = parseInt((res.month||"0000-00").slice(5),10);
+  var label = res.mode === "event" ? "행사리스트 기간" : (res.mode === "custom" ? "직접 선택한 일자" : "해당 월");
+  var s = mon + "월 취합양식 · " + label + " " + (p.s||"") + " ~ " + (p.e||"")
+    + " (‘1차/2차’로 적힌 행: 1차 " + (p.r1||[]).map(md).join("~") + " / 2차 " + (p.r2||[]).map(md).join("~") + ")";
+  s += " · K-System 실적 " + (res.dataThrough || "-") + "까지 · 계산 " + (res.generatedAt || "");
+  var miss = (res.missingDays||[]).filter(function(d){ return d <= (res.dataThrough||""); });
+  if (miss.length) s += " · ⚠ 자료 없는 날짜 " + miss.length + "일 (" + miss.slice(0,3).map(md).join(", ") + (miss.length>3?" …":"") + ")";
+  return "<div class='pv-note'>" + promoEsc(s) + "<br>지원가능 덤 = 선택한 기간의 매출수량 ÷ 강도 앞자리(상한·고정수량 반영). 실제 덤이 이보다 많으면 <b>초과</b>, 이내면 <b>정상</b>.</div>";
+}
+
+function showPromoView(){
+  clearSearchBox(); setActiveTab("promo");
+  EX.stack = [{label:"자체행사", fn:showPromoView}];
+  document.getElementById("explorerBc").innerHTML = "<span>자체행사(취합양식) 강도 판정</span>";
+  document.getElementById("explorerBack").style.display = "none";
+  var body = document.getElementById("explorerBody");
+  body.innerHTML = "<div class='empty-msg'>불러오는 중...</div>";
+  promoLoadMonths(function(months){
+    if (!months.length){ body.innerHTML = "<div class='empty-msg'>자체행사 판정 자료가 아직 없습니다</div>"; return; }
+    var ym = promoPickYm(months);
+    promoLoad(ym, CUR_DEALER_CODE, function(res){
+      if (!res.ok){
+        body.innerHTML = "<div class='pv-bar'>" + promoMonthSelect(months, ym, "pvMonth") + promoPeriodCtl("pvD") + "</div><div class='empty-msg'>" + promoEsc(res.message) + "</div>";
+        document.getElementById("pvMonth").addEventListener("change", function(){ promoChangeMonth(this.value); showPromoView(); });
+        promoBindPeriod("pvD", showPromoView); return;
+      }
+      PROMO.ym = ym; PROMO.data = res; PROMO.dealerCode = CUR_DEALER_CODE;
+      var ts = (res.targets || []).slice();
+      var rank = {"초과":0, "정상":1, "미사용":2};
+      ts.sort(function(a,b){ return (rank[a.verdict]-rank[b.verdict]) || (b.excessAmt-a.excessAmt) || (b.actualAmt-a.actualAmt); });
+      var o = res.dealer || {promoDumAmt:0, approvedAmt:0, excessAmt:0, over:0, ok:0, unused:0};
+      var html = "<div class='pv-bar'>" + promoMonthSelect(months, ym, "pvMonth") + promoPeriodCtl("pvD")
+        + "<select id='pvFilter'><option value='all'>전체 " + ts.length + "건</option><option value='초과'>초과 " + o.over + "건</option>"
+        + "<option value='정상'>정상 " + o.ok + "건</option><option value='미사용'>미사용 " + o.unused + "건</option></select></div>"
+        + promoPeriodNote(res)
+        + "<div class='sec-title2'>덤 반영 순서 (덤 = 재고단가 기준)</div>" + wfStrip(res.dealer)
+        + "<div class='pv-kpis'><div class='pv-kpi'><span>자체행사 덤</span><b>" + fmtWon(o.promoDumAmt) + "</b></div>"
+        + "<div class='pv-kpi ok'><span>강도 이내(인정)</span><b>" + fmtWon(o.approvedAmt) + "</b></div>"
+        + "<div class='pv-kpi over'><span>강도 초과</span><b>" + fmtWon(o.excessAmt) + "</b></div>"
+        + "<div class='pv-kpi'><span>행사 건수</span><b>" + ts.length + "건</b></div></div>";
+      if (!ts.length) html += "<div class='empty-msg'>이 달 취합양식에 등록된 자체행사가 없습니다</div>";
+      html += ts.map(function(t, i){ return (PROMO_FILTER==="all" || t.verdict===PROMO_FILTER) ? promoTargetCard(t, i) : ""; }).join("");
+      body.innerHTML = html;
+      promoBindCards(body, ym, showPromoView);
+      document.getElementById("pvMonth").addEventListener("change", function(){ promoChangeMonth(this.value); showPromoView(); });
+      promoBindPeriod("pvD", showPromoView);
+      var fsel = document.getElementById("pvFilter"); fsel.value = PROMO_FILTER;
+      fsel.addEventListener("change", function(){ PROMO_FILTER = this.value; showPromoView(); });
+    });
+  });
+}
+document.getElementById("tabPromo").addEventListener("click", showPromoView);
+
+/* 관리자: 전체 대리점 자체행사 현황 */
+function showPromoAdmin(){
+  var body = document.getElementById("pickerBody");
+  document.getElementById("pickerTitle").textContent = "자체행사(취합양식) 강도 판정 — 전체";
+  document.getElementById("pickerBackBtn").classList.remove("hidden");
+  document.getElementById("pickerSearchWrap").classList.add("hidden");
+  body.innerHTML = "<div class='empty-msg'>불러오는 중...</div>";
+  PROMO.months = null;
+  promoLoadMonths(function(months){
+    var job = PROMO.job || {}, fs = PROMO.fetch || {};
+    if (months.length && !PROMO.ym) PROMO.ym = promoPickYm(months);
+    if (PROMO.mode === "custom" && !PROMO.from && PROMO.ym){ var _r = promoMonthRange(PROMO.ym); PROMO.from = _r[0]; PROMO.to = _r[1]; }
+    var tools = "<div class='pv-bar'>" + (months.length ? promoMonthSelect(months, promoPickYm(months), "pvAdmMonth") + promoPeriodCtl("pvA") : "")
+      + "</div><div class='pv-bar'>"
+      + "<button class='tool-btn' id='pvRecalc'>🔁 다시 계산</button>"
+      + (isSuper() ? "<button class='tool-btn' id='pvFetch'>⬇ K-System에서 다시 받기</button>" : "")
+      + "<button class='tool-btn' id='pvExcel'>📥 엑셀</button>"
+      + "<button class='tool-btn primary' id='pvSettle' title='종합(색)·최종·가공RAW·특수지원·김치원가·ERP입력 시트'>📊 물량지원 정산 엑셀</button>"
+      + "<a class='tool-btn' href='trace.html' target='_blank' title='대리점 변상 내역(왜·얼마) · 품목별 매출→덤→자체행사 인정→변상 추적'>🔎 변상·품목 추적</a></div>"
+      + "<div class='pv-note'>K-System 자동수집: " + promoEsc(fs.finishedAt ? (fs.ok ? "✅ " : "⚠ ") + fs.finishedAt + " (" + (fs.from||"") + "~" + (fs.to||"") + ")" + (fs.error ? " — " + fs.error : "") : "기록 없음")
+      + (job.running ? " · 진행 중: " + promoEsc(job.message) : (job.message ? " · 최근 작업: " + promoEsc(job.message) + " (" + promoEsc(job.time) + ")" : "")) + "</div>";
+    tools += "<div id='pvFilesBox'></div><div id='pvCommonBox'></div><div id='pvForcedBox'></div>";
+    if (!months.length){ body.innerHTML = tools + "<div class='empty-msg'>자체행사 판정 자료가 아직 없습니다</div>"; promoBindAdminTools(); promoRenderFiles(); return; }
+    var ym = promoPickYm(months);
+    promoLoad(ym, null, function(res){
+      if (!res.ok){ body.innerHTML = tools + "<div class='empty-msg'>" + promoEsc(res.message) + "</div>"; promoBindAdminTools(); promoRenderFiles(); return; }
+      PROMO.ym = ym; PROMO.admin = res;
+      var s = res.summary || {};
+      var html = tools + promoPeriodNote(res)
+        + "<div class='pv-note'>취합양식: " + promoEsc(res.formFile) + (res.checks && res.checks.masterSheet ? " (기준 시트: " + promoEsc(res.checks.masterSheet) + ")" : "") + "</div>"
+        + "<div class='sec-title2'>🗺️ 권역별 보기</div><div class='pv-rg-chips' id='pvRgChips'></div>"
+        + "<div class='pv-note'>권역(또는 칩)을 누르면 아래 덤 반영 순서·대리점 표가 그 권역만 보입니다. 한도 집행률 = 한도 적용 대상 ÷ 한도 3.8% (100% 넘으면 초과). 권역 합계는 대리점별 금액을 더한 값이라 한 대리점의 남는 한도로 다른 대리점 초과를 메우지 않습니다.</div>"
+        + "<div id='pvRgBox'></div>"
+        + "<div class='sec-title2' id='pvWfHead'>덤 반영 순서 — 전체 " + (s.wf_dealers||0) + "개 대리점 · 한도 초과 " + (s.wf_overDealers||0) + "곳</div>"
+        + "<div id='pvWfBox'>" + wfStrip(wfTotals(s)) + "</div>"
+        + "<div class='pv-note'>금액 기준: 덤 = 재고단가(덤사용율 장표 기준), 매출액 = K-System 매출내역 매출금액(VAT 포함, 검수확정서), 대리점 = 매장의 현재 지정대리점. "
+        + "덤등록현황 화면의 덤금액은 공급가라 이 금액보다 약 2배 큽니다. 수기 인정·직접 추가를 하면 이 숫자가 바로 바뀝니다.</div>"
+        + "<div class='pv-kpis'><div class='pv-kpi'><span>자체행사 덤</span><b>" + fmtWon(s.promoDumAmt) + "</b></div>"
+        + "<div class='pv-kpi ok'><span>강도 이내(인정)</span><b>" + fmtWon(s.approvedAmt) + "</b></div>"
+        + "<div class='pv-kpi over'><span>강도 초과 → 한도로</span><b>" + fmtWon(s.excessAmt) + "</b></div>"
+        + "<div class='pv-kpi'><span>행사 초과/정상/미사용</span><b>" + s.over + " / " + s.ok + " / " + s.unused + "</b>"
+        + (s.manualN ? "<span>수기 조정 " + s.manualN + "건 포함</span>" : "") + "</div></div>"
+        + "<input id='pvGQ' class='pv-search' placeholder='🔍 품목명·품번·매장·대리점으로 전 대리점 행사 찾기' value='" + promoEsc(PROMO_GQ) + "'><div id='pvGRes'></div>"
+        + "<div class='pv-note'>대리점 줄을 누르면 그 대리점 행사 카드가 펼쳐집니다 (수기 인정·직접 추가). 최종 초과 큰 순.</div>"
+        + "<div class='pv-wrap'><table class='pv-tbl'><tr><th>대리점</th><th>매출액</th><th>① 전체 덤</th><th>사용률</th><th>🚫 자체행사 불가 덤</th><th>② 공통 행사 인정</th><th>③ 자체행사 인정</th>"
+        + "<th>한도 적용 대상</th><th>④ 한도 3.8%</th><th>⑤ 최종 초과</th><th>변상청구액</th><th>행사 초과/정상/미사용</th></tr>"
+        + (function(){ var t = wfTotals(s);
+            return "<tr class='tot' id='pvTotRow'><td>전체</td><td>" + fmtWon(t.salesAmt) + "</td><td>" + fmtWon(t.dumAmt) + "</td><td>" + wfPct(t.dumRate)
+              + "</td><td class='ov'>" + (t.blockedAmt ? fmtWon(t.blockedAmt) : "-") + "</td><td>" + fmtWon(t.commonAppr) + "</td><td>" + fmtWon(t.promoAppr) + "</td><td>" + fmtWon(t.pool) + "</td><td>" + fmtWon(t.limit)
+              + "</td><td class='ov'>" + fmtWon(t.overFinal) + "</td><td class='ov'>" + fmtWon(t.compensation) + "</td><td>" + s.over + " / " + s.ok + " / " + s.unused + "</td></tr>"; })()
+        + (res.dealers||[]).map(function(o){
+            return "<tr data-code='"+promoEsc(o.code)+"' data-rgn='" + promoEsc(promoRg(o)) + "'><td>" + promoEsc(o.name) + "<span class='rgn'>" + promoEsc(promoRg(o)) + "</span></td><td>" + fmtWon(o.salesAmt) + "</td><td>" + fmtWon(o.dumAmt)
+              + "</td><td>" + wfPct(o.dumRate) + "</td><td class='" + (o.blockedAmt ? "ov" : "") + "'>" + (o.blockedAmt ? fmtWon(o.blockedAmt) : "-") + "</td><td>" + (o.commonAppr ? fmtWon(o.commonAppr) : "-") + "</td><td>" + (o.promoAppr ? fmtWon(o.promoAppr) : "-") + (o.shiftAmt ? "<span class='shf'>↘ 한도로 " + fmtWon(o.shiftAmt) + "</span>" : "") + "</td><td>" + fmtWon(o.pool)
+              + "</td><td>" + fmtWon(o.limit) + "</td><td class='" + (o.overFinal > 0 ? "ov" : "") + "'>" + (o.overFinal > 0 ? fmtWon(o.overFinal) : "-")
+              + "</td><td class='" + (o.compensation > 0 ? "ov" : "") + "'>" + (o.compensation > 0 ? fmtWon(o.compensation) : "-")
+              + "</td><td>" + (o.targets ? "<b style='color:var(--over)'>" + o.over + "</b> / " + o.ok + " / " + o.unused : "-") + "</td></tr>";
+          }).join("") + "</table></div>";
+      var c = res.checks || {};
+      var chk = function(title, arr, fmt){
+        if (!arr || !arr.length) return "";
+        return "<details class='pv-chk'><summary>⚠ " + title + " (" + arr.length + "건)</summary><ul>"
+          + arr.map(function(x){ return "<li>" + promoEsc(fmt(x)) + "</li>"; }).join("") + "</ul></details>";
+      };
+      html += "<div class='sec-title2'>확인필요</div>"
+        + chk("신상품 등록과 같은 행사로 보고 자체행사에서 뺀 줄 (비고에 ‘신상품’) — 자체행사 파일에서 지워주세요", c.newDupExcluded, function(x){ return x.dealer + " · " + x.pname + " · " + (x.store || "전 매장") + " · 강도 " + (x.intensity||"") + " · " + (x.period||"") + " · 비고 " + (x.bigo||"") + " (" + (x.source||"") + (x.row ? " " + x.sheet + " " + x.row + "행" : "") + ")"; })
+        + chk("신상품 등록 제품이 자체행사에도 있음 (계산은 신상품 먼저 → 넘친 덤만 자체행사) — 같은 행사면 자체행사 파일에서 지워주세요", c.newOverlap, function(x){ return x.dealer + " · " + x.pname + " · " + (x.store || "전 매장") + " · 강도 " + (x.intensity||"") + " · " + (x.period||"") + (x.bigo ? " · 비고 " + x.bigo : "") + " (" + (x.source||"") + (x.row ? " " + x.sheet + " " + x.row + "행" : "") + ")"; })
+        + chk("신상품 등록 제품이지만 자체행사에 수량으로 적힘 → 따로 주는 샘플로 보고 자체행사로 인정 (계산은 신상품 먼저 → 나머지 샘플 수량까지 자체행사, 3.8% 한도가 남으면 한도 먼저)", c.newSample, function(x){ return x.dealer + " · " + x.pname + " · " + (x.store || "전 매장") + " · 수량 " + promoFmtQ(x.fixed) + "개" + (x.bigo ? " · 비고 " + x.bigo : "") + " (" + (x.source||"") + (x.row ? " " + x.sheet + " " + x.row + "행" : "") + ")"; })
+        + chk("대리점명을 K-System 대리점과 못 맞춤", c.unmatchedDealers, function(x){ return x.dealer + " (시트 " + x.sheet + ")"; })
+        + chk("강도 해석 불가 → 전량 인정 처리", c.unparsed, function(x){ return x.dealer + " · " + x.pname + " · 강도 '" + (x.intensity||"빈칸") + "' (" + x.sheet + " " + x.row + "행)"; })
+        + chk("합산 시트엔 없고 대리점별 시트에만 있는 행 (계산 제외)", c.sheetOnlyRows, function(x){ return x.dealer + " · " + x.pname + " · " + (x.store||"전 매장") + " · " + (x.intensity||"") + " (" + x.sheet + " " + x.row + "행)"; })
+        + chk("매장코드로 매장을 못 찾음", c.storeCodeNotFound, function(x){ return x.dealer + " · " + x.scode + " " + x.store + " · " + x.pname; })
+        + chk("'통합행사시 제외' 조건 — 행사리스트에 있어 제외됨", c.excludedByEvent, function(x){ return x.dealer + " · " + x.pname + " · " + x.bigo; })
+        + chk("'통합행사시 제외' 조건 — 행사리스트에서 품목 못 찾아 그대로 인정", c.exclCondUnresolved, function(x){ return x.dealer + " · " + x.pname + " · " + x.bigo; })
+        + chk("여러 취합양식 파일에서 같은 대상의 강도가 다름 (먼저 읽힌 파일 기준으로 계산)", c.formConflicts, function(x){ return x.dealer + " · " + x.pname + (x.store ? " · " + x.store : "") + " · 강도 " + (x.intensity||"") + " — " + (x.files||[]).join(" / "); });
+      body.innerHTML = html;
+      promoRenderFiles();
+      var gq = document.getElementById("pvGQ"), gt = null;
+      gq.addEventListener("input", function(){ clearTimeout(gt); var v = this.value; gt = setTimeout(function(){ PROMO_GQ = v; promoGlobalSearch(); }, 350); });
+      if (PROMO_GQ) promoGlobalSearch();
+      body.querySelectorAll("tr[data-code]").forEach(function(tr){
+        tr.addEventListener("click", function(){ promoToggleDealer(tr); });
+      });
+      promoApplyRegion();
+      if (PROMO.openCode){ var tr0 = body.querySelector("tr[data-code='" + PROMO.openCode + "']"); if (tr0 && tr0.style.display !== "none") promoToggleDealer(tr0, true); }
+      promoBindAdminTools();
+    });
+  });
+}
+/* ── 덤 반영 우선순위: 전체 덤 → 자체행사 인정 → 자유한도 3.8% → 최종 초과 → 변상청구액 ──
+   금액 기준 = 덤사용율 장표 규칙: 덤 = 재고단가, 매출액 = 매출금액(VAT 포함, 덤등록현황과 같은 값) */
+function wfPct(v){ return (v===null||v===undefined||!isFinite(v)) ? "-" : (v*100).toFixed(2) + "%"; }
+function wfStrip(o){
+  if (!o) return "";
+  var st = function(cls, lab, val, sub){ return "<div class='st " + cls + "'><span>" + lab + "</span><b>" + val + "</b>" + (sub ? "<i>" + sub + "</i>" : "") + "</div>"; };
+  return "<div class='wf'>"
+    + st("", "① 전체 덤", fmtWon(o.dumAmt), "매출 " + fmtWon(o.salesAmt) + " · 사용률 " + wfPct(o.dumRate))
+    + "<span class='op'>−</span>" + st("ok", "② 공통 행사 인정", fmtWon(o.commonAppr || 0), "전체 대리점 공통 (먼저 인정)")
+    + "<span class='op'>−</span>" + st("ok", "③ 자체행사 인정", fmtWon(o.promoAppr), o.shiftAmt ? "↘ 남는 한도로 " + fmtWon(o.shiftAmt) + " 옮김 (한도 먼저, 신상품 포함)" : "취합양식·직접추가 강도 이내 + 수기")
+    + "<span class='op'>=</span>" + st("", "한도 적용 대상", fmtWon(o.pool), "매출 대비 " + wfPct(o.poolRate))
+    + "<span class='op'>−</span>" + st("lim", "④ 자유한도 3.8%", fmtWon(o.limit), (o.remainLimit > 0 ? "남은 한도 " + fmtWon(o.remainLimit) : "한도 모두 사용"))
+    + "<span class='op'>=</span>" + st(o.overFinal > 0 ? "bad" : "ok", "⑤ 최종 초과", o.overFinal > 0 ? fmtWon(o.overFinal) : "없음", o.overFinal > 0 ? "한도 넘은 금액" : "한도 이내")
+    + "<span class='op'>→</span>" + st(o.compensation > 0 ? "bad" : "ok", "변상청구액", o.compensation > 0 ? fmtWon(o.compensation) : "0",
+        (o.zeroAmt ? "판매 0 덤 " + fmtWon(o.zeroAmt) + (o.zeroOver ? " 중 " + fmtWon(o.zeroOver) + " 먼저 변상 · " : " (한도 안) · ") : "") +
+        ("과세 " + Math.round((o.taxRatio||0)*100) + "% ×1.10×1.05 · 면세 ×1.05"))
+    + "</div>";
+}
+function wfTotals(s){
+  return {dumAmt: s.wf_dumAmt, salesAmt: s.wf_salesAmt, blockedAmt: s.wf_blockedAmt || 0, shiftAmt: s.wf_shiftAmt || 0, zeroAmt: s.wf_zeroAmt || 0, zeroOver: s.wf_zeroOver || 0,
+    commonAppr: s.wf_commonAppr || 0, promoAppr: s.wf_promoAppr, pool: s.wf_pool, limit: s.wf_limit,
+    remainLimit: s.wf_remainLimit, overFinal: s.wf_overFinal, compensation: s.wf_compensation,
+    dumRate: s.wf_salesAmt ? s.wf_dumAmt / s.wf_salesAmt : null, poolRate: s.wf_salesAmt ? s.wf_pool / s.wf_salesAmt : null,
+    taxRatio: s.wf_compensation && s.wf_overFinal ? ((s.wf_compensation / s.wf_overFinal) - 1.05) / (1.155 - 1.05) : 0};
+}
+var PROMO_ADM_FILTER = "all", PROMO_ADM_Q = "", PROMO_DVIEW = "cards", PROMO_RG = "";
+/* ── 권역별 보기 (월간 보고서와 같은 묶음: 전남·전북→전라권, 경북·경남→경상권) ── */
+var PROMO_RG_ORDER = ["수도권","강원권","충청권","전라권","경상권","제주권"];
+var PROMO_RG_MERGE = {"전남권":"전라권","전북권":"전라권","경북권":"경상권","경남권":"경상권"};
+function promoRg(o){ return PROMO_RG_MERGE[o.region] || o.region || "기타"; }
+function promoRgSum(list){
+  var k = ["salesAmt","dumAmt","blockedAmt","shiftAmt","zeroAmt","zeroOver","commonAppr","promoAppr","pool","limit","limUsed","overFinal","remainLimit","compensation","promoDumAmt","excessAmt"];
+  var t = {n: list.length, overN: 0, over: 0, ok: 0, unused: 0, targets: 0, taxW: 0};
+  k.forEach(function(x){ t[x] = 0; });
+  list.forEach(function(o){
+    k.forEach(function(x){ t[x] += o[x] || 0; });
+    t.over += o.over || 0; t.ok += o.ok || 0; t.unused += o.unused || 0; t.targets += o.targets || 0;
+    if (o.overFinal > 0){ t.overN++; t.taxW += (o.taxRatio || 0) * o.overFinal; }
+  });
+  t.dumRate = t.salesAmt ? t.dumAmt / t.salesAmt : null;
+  t.poolRate = t.salesAmt ? t.pool / t.salesAmt : null;
+  t.execRate = t.limit ? t.pool / t.limit : null;          // 한도 집행률 = 한도 적용 대상 ÷ 3.8% 한도
+  t.taxRatio = t.overFinal ? t.taxW / t.overFinal : 0;
+  return t;
+}
+function promoRgGroups(dealers){
+  var g = {};
+  dealers.forEach(function(o){ var r = promoRg(o); (g[r] = g[r] || []).push(o); });
+  var names = Object.keys(g).sort(function(a, b){
+    var i = PROMO_RG_ORDER.indexOf(a), j = PROMO_RG_ORDER.indexOf(b);
+    return ((i < 0 ? 99 : i) - (j < 0 ? 99 : j)) || a.localeCompare(b); });
+  return names.map(function(n){ return {name: n, dealers: g[n], t: promoRgSum(g[n])}; });
+}
+function promoExecBar(v){
+  if (v === null || v === undefined || !isFinite(v)) return "-";
+  var c = v > 1 ? "var(--over)" : (v > 0.85 ? "#f59e0b" : "#10b981");
+  return "<span class='pv-bar-in'><b style='width:" + Math.min(100, v * 100).toFixed(0) + "%;background:" + c + "'></b></span>"
+    + "<span style='color:" + (v > 1 ? "var(--over)" : "inherit") + ";font-weight:800'>" + (v * 100).toFixed(1) + "%</span>";
+}
+function promoRgTable(groups, all){
+  var row = function(cls, name, t, attr){
+    return "<tr class='" + cls + "'" + (attr || "") + "><td>" + name + "</td><td>" + t.n + "</td><td>" + fmtWon(t.salesAmt) + "</td><td>" + fmtWon(t.dumAmt)
+      + "</td><td>" + wfPct(t.dumRate) + "</td><td>" + (t.commonAppr ? fmtWon(t.commonAppr) : "-") + "</td><td>" + (t.promoAppr ? fmtWon(t.promoAppr) : "-")
+      + "</td><td>" + fmtWon(t.pool) + "</td><td>" + fmtWon(t.limit) + "</td><td style='text-align:left'>" + promoExecBar(t.execRate)
+      + "</td><td class='" + (t.overFinal > 0 ? "ov" : "") + "'>" + (t.overFinal > 0 ? fmtWon(t.overFinal) : "-")
+      + "</td><td>" + (t.overN ? "<b style='color:var(--over)'>" + t.overN + "</b> / " + t.n : "0 / " + t.n)
+      + "</td><td class='" + (t.compensation > 0 ? "ov" : "") + "'>" + (t.compensation > 0 ? fmtWon(t.compensation) : "-")
+      + "</td><td>" + (t.targets ? "<b style='color:var(--over)'>" + t.over + "</b> / " + t.ok + " / " + t.unused : "-") + "</td></tr>";
+  };
+  return "<div class='pv-wrap'><table class='pv-tbl pv-rg'><tr><th>권역</th><th>대리점</th><th>매출액</th><th>① 전체 덤</th><th>덤 사용률</th><th>② 공통 인정</th><th>③ 자체행사 인정</th>"
+    + "<th>한도 적용 대상</th><th>④ 한도 3.8%</th><th>한도 집행률</th><th>⑤ 최종 초과</th><th>초과 대리점</th><th>변상청구액</th><th>행사 초과/정상/미사용</th></tr>"
+    + row("tot rg" + (PROMO_RG ? "" : " on"), "전체", all, " data-rg=''")
+    + groups.map(function(g){ return row("rg" + (PROMO_RG === g.name ? " on" : ""), promoEsc(g.name), g.t, " data-rg='" + promoEsc(g.name) + "'"); }).join("")
+    + "</table></div>";
+}
+function promoApplyRegion(){
+  var res = PROMO.admin; if (!res) return;
+  var all = res.dealers || [], groups = promoRgGroups(all);
+  if (PROMO_RG && !groups.some(function(g){ return g.name === PROMO_RG; })) PROMO_RG = "";
+  var list = PROMO_RG ? all.filter(function(o){ return promoRg(o) === PROMO_RG; }) : all;
+  var t = promoRgSum(list), s = res.summary || {};
+  var chips = document.getElementById("pvRgChips");
+  if (chips) chips.innerHTML = "<button data-rg='' class='" + (PROMO_RG ? "" : "on") + "'>전체<i>" + all.length + "</i></button>"
+    + groups.map(function(g){ return "<button data-rg='" + promoEsc(g.name) + "' class='" + (PROMO_RG === g.name ? "on" : "") + "'>" + promoEsc(g.name) + "<i>" + g.dealers.length + "</i></button>"; }).join("");
+  var rgBox = document.getElementById("pvRgBox"); if (rgBox) rgBox.innerHTML = promoRgTable(groups, promoRgSum(all));
+  var head = document.getElementById("pvWfHead");
+  if (head) head.textContent = "덤 반영 순서 — " + (PROMO_RG || "전체") + " " + t.n + "개 대리점 · 한도 초과 " + t.overN + "곳 · 한도 집행률 " + (t.execRate == null ? "-" : (t.execRate * 100).toFixed(1) + "%");
+  var wfb = document.getElementById("pvWfBox"); if (wfb) wfb.innerHTML = wfStrip(t);
+  var tot = document.getElementById("pvTotRow");
+  if (tot) tot.innerHTML = "<td>" + promoEsc(PROMO_RG || "전체") + "</td><td>" + fmtWon(t.salesAmt) + "</td><td>" + fmtWon(t.dumAmt) + "</td><td>" + wfPct(t.dumRate)
+    + "</td><td class='ov'>" + (t.blockedAmt ? fmtWon(t.blockedAmt) : "-") + "</td><td>" + fmtWon(t.commonAppr) + "</td><td>" + fmtWon(t.promoAppr) + "</td><td>" + fmtWon(t.pool) + "</td><td>" + fmtWon(t.limit)
+    + "</td><td class='ov'>" + fmtWon(t.overFinal) + "</td><td class='ov'>" + fmtWon(t.compensation) + "</td><td>" + t.over + " / " + t.ok + " / " + t.unused + "</td>";
+  document.querySelectorAll(".pv-tbl tr[data-code]").forEach(function(tr){
+    var hide = PROMO_RG && tr.getAttribute("data-rgn") !== PROMO_RG;
+    tr.style.display = hide ? "none" : "";
+    var nx = tr.nextElementSibling;
+    if (hide && nx && nx.classList.contains("pv-exp")){ nx.remove(); tr.classList.remove("sel"); }
+  });
+  document.querySelectorAll("#pvRgChips button, .pv-rg tr.rg").forEach(function(b){
+    b.addEventListener("click", function(){ PROMO_RG = b.getAttribute("data-rg") || ""; promoApplyRegion(); });
+  });
+}
+/* ＋ 행사 직접 추가 (취합양식에 없는 행사) */
+function promoAddFormHtml(){
+  return "<div class='pv-add'><div class='pick'>＋ 행사 직접 추가 — 취합양식에 없는 행사를 이 대리점에 넣습니다</div>"
+    + "<div class='row'><input class='q' placeholder='품목명 또는 품번 검색 (비우면 이번 달 덤 나간 품목)'></div>"
+    + "<div class='res'></div><div class='sel pv-note' style='margin:0 0 8px'>품목을 골라주세요</div>"
+    + "<div class='row'><select class='st'><option value=''>전 매장</option></select>"
+    + "<input class='it' placeholder='강도: 8+1 / 5+1(100개) / 30개' style='flex:1 1 170px'>"
+    + "<select class='rd'><option value=''>월 전체</option><option value='r1'>1차만</option><option value='r2'>2차만</option></select></div>"
+    + "<div class='row'><input class='nt' placeholder='메모 (예: 매장 요청 추가지원)' style='flex:1 1 220px' maxlength='100'>"
+    + "<button class='tool-btn primary go'>추가</button><button class='tool-btn cancel'>닫기</button></div></div>";
+}
+function promoBindAddForm(box, ym, code, after){
+  if (!box) return;
+  var q = box.querySelector(".q"), res = box.querySelector(".res"), sel = box.querySelector(".sel"), st = box.querySelector(".st");
+  var picked = null, tmr = null;
+  var search = function(){
+    fetch(API + "/dum-promo-items?token=" + encodeURIComponent(localStorage.getItem("dumToken")) + "&ym=" + ym + "&code=" + encodeURIComponent(code) + "&q=" + encodeURIComponent(q.value.trim()))
+      .then(function(r){ return r.json(); }).then(function(r){
+        var items = (r && r.items) || [];
+        res.innerHTML = items.map(function(it){
+          return "<div data-pc='" + promoEsc(it.pcode) + "' data-pn='" + promoEsc(it.pname) + "'><span>" + promoEsc(it.pname) + " <small>" + promoEsc(it.pcode) + "</small></span>"
+            + "<small>매출 " + promoFmtQ(it.salesQty) + " · 덤 " + promoFmtQ(it.dumQty) + "</small></div>"; }).join("")
+          || "<div><small>검색 결과가 없습니다</small></div>";
+        if (r && r.total > items.length) res.innerHTML += "<div><small>" + r.total + "개 중 40개 표시 — 더 자세히 검색해주세요</small></div>";
+        res.querySelectorAll("[data-pc]").forEach(function(d){ d.addEventListener("click", function(){
+          res.querySelectorAll(".on").forEach(function(x){ x.classList.remove("on"); }); d.classList.add("on");
+          picked = {pcode: d.getAttribute("data-pc"), pname: d.getAttribute("data-pn")};
+          sel.innerHTML = "선택: <b>" + promoEsc(picked.pname) + "</b> (" + promoEsc(picked.pcode) + ")";
+          st.innerHTML = "<option value=''>전 매장</option>";
+          fetch(API + "/dum-promo-item-stores?token=" + encodeURIComponent(localStorage.getItem("dumToken")) + "&ym=" + ym + "&code=" + encodeURIComponent(code) + "&pcode=" + encodeURIComponent(picked.pcode))
+            .then(function(r2){ return r2.json(); }).then(function(r2){
+              (r2.stores||[]).forEach(function(x){ var o = document.createElement("option"); o.value = x.scode; o.setAttribute("data-nm", x.store);
+                o.textContent = x.store + " (매출 " + promoFmtQ(x.sales) + " · 덤 " + promoFmtQ(x.dum) + ")"; st.appendChild(o); });
+            });
+        }); });
+      });
+  };
+  q.addEventListener("input", function(){ clearTimeout(tmr); tmr = setTimeout(search, 300); });
+  search();
+  box.querySelector(".cancel").addEventListener("click", function(){ box.classList.remove("on"); });
+  box.querySelector(".go").addEventListener("click", function(){
+    if (!picked){ alert("품목을 먼저 골라주세요"); return; }
+    var it = box.querySelector(".it").value.trim();
+    if (!it){ alert("강도를 입력해주세요 (예: 8+1, 5+1(100개), 30개)"); return; }
+    var opt = st.options[st.selectedIndex], btn = this; btn.disabled = true;
+    fetch(API + "/dum-promo-row-add", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({token: localStorage.getItem("dumToken"), ym: ym, code: code, pcode: picked.pcode, pname: picked.pname,
+        scode: st.value, store: st.value ? opt.getAttribute("data-nm") : "", intensity: it, round: box.querySelector(".rd").value,
+        note: box.querySelector(".nt").value})})
+      .then(function(r){ return r.json(); }).then(function(r){
+        btn.disabled = false;
+        if (!r.ok){ alert(r.message || "추가 실패"); return; }
+        sel.innerHTML = "추가했습니다. 다시 계산 중입니다(10~30초)...";
+        after();
+      }).catch(function(){ btn.disabled = false; alert("서버에 연결할 수 없습니다"); });
+  });
+}
+function promoWaitRecalc(done){
+  var n = 0, started = false, t0 = (PROMO.job||{}).time, iv = setInterval(function(){
+    n++; PROMO.months = null;
+    promoLoadMonths(function(){
+      var run = (PROMO.job||{}).running; if (run) started = true;
+      // 계산이 3초 안에 끝나 '진행 중'을 못 봤어도, 끝난 시각이 바뀌었으면 완료로 봄
+      if ((started && !run) || (!run && (PROMO.job||{}).time !== t0) || n > 20){ clearInterval(iv); PROMO.data = null; done(); }
+    });
+  }, 3000);
+}
+/* 전 대리점 품목 검색 (자체행사 현황 상단) */
+var PROMO_GQ = "";
+function promoGlobalSearch(){
+  var out = document.getElementById("pvGRes"); if (!out) return;
+  var q = PROMO_GQ.trim();
+  if (!q){ out.innerHTML = ""; return; }
+  out.innerHTML = "<div class='pv-note'>찾는 중...</div>";
+  var url = API + "/dum-promo?token=" + encodeURIComponent(localStorage.getItem("dumToken")) + "&ym=" + encodeURIComponent(PROMO.ym) + "&mode=" + PROMO.mode + "&q=" + encodeURIComponent(q);
+  if (PROMO.mode === "custom") url += "&from=" + encodeURIComponent(PROMO.from) + "&to=" + encodeURIComponent(PROMO.to);
+  fetch(url).then(function(r){ return r.json(); }).then(function(res){
+    if (!res.ok){ out.innerHTML = "<div class='pv-note'>" + promoEsc(res.message) + "</div>"; return; }
+    var ts = (res.targets||[]).slice(), rank = {"초과":0, "정상":1, "미사용":2};
+    ts.sort(function(a,b){ return (rank[a.verdict]-rank[b.verdict]) || (b.excessAmt-a.excessAmt); });
+    ts.forEach(function(t){ t._showDealer = true; });
+    out.innerHTML = "<div class='pv-note'>‘" + promoEsc(q) + "’ — 전 대리점 행사 " + (res.hitTotal||0) + "건" + ((res.hitTotal||0) > ts.length ? " (150건까지 표시)" : "")
+      + (res.hitTotal ? "" : " · 취합양식에 없는 행사라면 표에서 대리점을 눌러 ‘＋ 행사 직접 추가’") + "</div>"
+      + ts.map(function(t, i){ return promoTargetCard(t, i); }).join("");
+    promoBindCards(out, PROMO.ym, promoGlobalSearch);
+  });
+}
+function promoToggleDealer(tr, keepScroll){
+  var code = tr.getAttribute("data-code"), next = tr.nextElementSibling;
+  if (next && next.classList.contains("pv-exp")){ next.remove(); tr.classList.remove("sel"); if (PROMO.openCode === code) PROMO.openCode = null; return; }
+  document.querySelectorAll(".pv-exp").forEach(function(x){ x.remove(); });
+  document.querySelectorAll(".pv-tbl tr.sel").forEach(function(x){ x.classList.remove("sel"); });
+  tr.classList.add("sel"); PROMO.openCode = code;
+  var ex = document.createElement("tr"); ex.className = "pv-exp";
+  ex.innerHTML = "<td colspan='12'><div class='pv-note'>불러오는 중...</div></td>";
+  tr.parentNode.insertBefore(ex, tr.nextSibling);
+  var ym = PROMO.ym;
+  var draw = function(){
+    promoLoad(ym, code, function(res){
+      if (!res.ok){ ex.firstChild.innerHTML = "<div class='pv-note'>" + promoEsc(res.message) + "</div>"; return; }
+      var rank = {"초과":0, "정상":1, "미사용":2}, ts = (res.targets||[]).slice();
+      ts.sort(function(a,b){ return (rank[a.verdict]-rank[b.verdict]) || (b.excessAmt-a.excessAmt) || (b.actualAmt-a.actualAmt); });
+      var o = res.dealer || {};
+      var h = wfStrip(res.dealer) + "<div class='pv-bar'><b>" + promoEsc(o.name || code) + "</b>"
+        + "<select class='fx'><option value='all'>전체 " + ts.length + "건</option><option value='초과'>초과 " + (o.over||0) + "건</option>"
+        + "<option value='정상'>정상 " + (o.ok||0) + "건</option><option value='미사용'>미사용 " + (o.unused||0) + "건</option>"
+        + "<option value='수기'>수기 조정 " + (o.manualN||0) + "건</option>"
+        + "<option value='직접'>직접 추가 " + ts.filter(function(t){ return t.rowId; }).length + "건</option>"
+        + "<option value='공통'>공통 행사 " + ts.filter(function(t){ return t.commonId; }).length + "건</option>"
+        + "<option value='한도'>↘ 한도로 이동 " + ts.filter(function(t){ return t.shiftQty > 0 || t.shiftManual; }).length + "건</option></select>"
+        + "<button class='tool-btn' data-open='" + promoEsc(code) + "'>대리점 화면 ›</button></div>"
+        + "<div class='pv-note'>카드 아래 ‘전량 인정’ 체크 또는 인정 수량 입력 → 저장하면 바로 반영 (모든 기간 기준에 같이 적용). 취합양식에 없는 행사는 ‘＋ 행사 직접 추가’.</div>"
+        + "<div class='pv-bar'><input class='pv-search fq' placeholder='🔍 이 대리점 행사·덤 목록에서 품목·품번·매장 찾기' value='" + promoEsc(PROMO_ADM_Q) + "' style='margin:0;flex:1 1 220px'>"
+        + "<button class='tool-btn primary' data-add='1'>＋ 행사 직접 추가</button></div>"
+        + promoAddFormHtml();
+      var nq = PROMO_ADM_Q.replace(/\s/g, "").toLowerCase();
+      var cards = ts.map(function(t, i){
+        var show = PROMO_ADM_FILTER === "all" || t.verdict === PROMO_ADM_FILTER || (PROMO_ADM_FILTER === "수기" && t.manual) || (PROMO_ADM_FILTER === "직접" && t.rowId) || (PROMO_ADM_FILTER === "공통" && t.commonId) || (PROMO_ADM_FILTER === "한도" && (t.shiftQty > 0 || t.shiftManual));
+        if (show && nq) show = (String(t.pname||"") + (t.pcode||"") + (t.storeSpec||"")).replace(/\s/g, "").toLowerCase().indexOf(nq) >= 0;
+        return show ? promoTargetCard(t, i) : ""; }).join("");
+      var its = res.items || [];
+      h += "<div class='pv-seg'><button data-v='cards'" + (PROMO_DVIEW === "cards" ? " class='on'" : "") + ">행사 카드 " + ts.length + "건</button>"
+        + "<button data-v='items'" + (PROMO_DVIEW === "items" ? " class='on'" : "") + ">전체 덤 목록 " + its.length + "품목</button></div>";
+      if (PROMO_DVIEW === "items"){
+        var rows = its.filter(function(it){ return !nq || (String(it.pname||"") + it.pcode).replace(/\s/g, "").toLowerCase().indexOf(nq) >= 0; });
+        h += "<div class='pv-note'>이 대리점이 이 기간에 덤을 등록한 품목 전부 (덤 금액 = 재고단가). ↘ 한도로 이동 = 3.8% 한도가 남아서 신상품·자체행사 인정 대신 한도로 옮긴 수량 (자체행사 먼저, 그래도 남으면 신상품). 판매 0 덤 = 그 매장(또는 대리점 전체)에서 안 팔렸는데 나간 덤 → 신상품 인정 안 됨, 자체행사는 수량으로 적은 행만, 3.8% 넘으면 이것부터 변상(나머지에 포함, 행사 카드에서 수기 변경). 🚫 = 그 품목을 기간 지정해 자체행사 지원 불가로 (그 기간 덤은 3.8% 한도 안에서 처리).</div>"
+          + "<div class='pv-wrap'><table class='pv-items'><tr><th>품목</th><th>매출수량</th><th>덤수량</th><th>덤금액</th><th>신상품 인정</th><th>자체행사 인정</th><th>↘ 한도로 이동</th><th>자체행사 불가</th><th>판매 0 덤</th><th>나머지(3.8% 한도로)</th><th></th></tr>"
+          + rows.map(function(it){
+              return "<tr><td>" + promoEsc(it.pname || it.pcode) + " <small style='color:var(--muted)'>" + promoEsc(it.pcode) + (it.tax === false ? " · 면세" : "") + "</small></td>"
+                + "<td>" + promoFmtQ(it.salesQty) + "</td><td>" + promoFmtQ(it.dumQty) + "</td><td>" + fmtWon(it.dumAmt) + "</td>"
+                + "<td>" + (it.newQty ? promoFmtQ(it.newQty) + "개" : "-") + "</td><td>" + (it.ownQty ? promoFmtQ(it.ownQty) + "개" : "-") + "</td>"
+                + "<td class='s'>" + (it.shiftQty ? "↘ " + promoFmtQ(it.shiftQty) + "개<br><small>" + fmtWon(it.shiftAmt) + "</small>" : "-") + "</td>"
+                + "<td class='f'>" + (it.blockedQty ? promoFmtQ(it.blockedQty) + "개" : "-") + "</td>"
+                + "<td class='f'>" + (it.zeroQty ? promoFmtQ(it.zeroQty) + "개<br><small>" + (it.zeroType === 1 ? "매장 판매 0" : "대리점 판매 0") + "</small>" : "-") + "</td><td>" + (it.restQty ? promoFmtQ(it.restQty) + "개" : "-") + "</td>"
+                + "<td><button data-fp='" + promoEsc(it.pcode) + "' data-fn='" + promoEsc(it.pname || "") + "'>🚫</button></td></tr>"; }).join("")
+          + "</table></div>" + (rows.length ? "" : "<div class='pv-note'>해당하는 품목이 없습니다</div>");
+      } else {
+        h += "<div class='fcards'>" + (cards || "<div class='pv-note'>해당하는 행사가 없습니다</div>") + "</div>";
+      }
+      ex.firstChild.innerHTML = h;
+      ex.querySelectorAll(".pv-seg [data-v]").forEach(function(b){ b.addEventListener("click", function(){ PROMO_DVIEW = b.getAttribute("data-v"); draw(); }); });
+      ex.querySelectorAll("[data-fp]").forEach(function(b){ b.addEventListener("click", function(){
+        promoOpenForced({dealerCode: code, dealerName: o.name || code, items: [{pcode: b.getAttribute("data-fp"), pname: b.getAttribute("data-fn")}]}); }); });
+      var fq = ex.querySelector(".fq"), tmr = null;
+      fq.addEventListener("input", function(){ clearTimeout(tmr); var v = this.value; tmr = setTimeout(function(){ PROMO_ADM_Q = v; draw(); setTimeout(function(){ var n = ex.querySelector(".fq"); if (n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 0); }, 350); });
+      ex.querySelector("[data-add]").addEventListener("click", function(){ var f = ex.querySelector(".pv-add"); f.classList.toggle("on"); if (f.classList.contains("on")) f.querySelector(".q").focus(); });
+      promoBindAddForm(ex.querySelector(".pv-add"), ym, code, function(){ promoWaitRecalc(function(){ showPromoAdmin(); }); });
+      var fx = ex.querySelector(".fx"); fx.value = PROMO_ADM_FILTER;
+      fx.addEventListener("change", function(){ PROMO_ADM_FILTER = this.value; draw(); });
+      ex.querySelector("[data-open]").addEventListener("click", function(){ PROMO_OPEN_ON_LOAD = true; loadData(localStorage.getItem("dumToken"), code); });
+      promoBindCards(ex, ym, function(){ showPromoAdmin(); });
+    });
+  };
+  draw();
+  if (!keepScroll) setTimeout(function(){ tr.scrollIntoView({behavior:"smooth", block:"start"}); }, 50);
+}
+function promoBindAdminTools(){
+  var ms = document.getElementById("pvAdmMonth");
+  if (ms) ms.addEventListener("change", function(){ promoChangeMonth(this.value); showPromoAdmin(); });
+  promoBindPeriod("pvA", showPromoAdmin);
+  var go = function(fetchIt){
+    fetch(API + "/dum-promo-refresh", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({token: localStorage.getItem("dumToken"), fetch: fetchIt})})
+      .then(function(r){ return r.json(); })
+      .then(function(res){
+        alert(res.message || (res.ok ? "시작했습니다" : "실패"));
+        if (!res.ok) return;
+        var n = 0, iv = setInterval(function(){
+          n++; PROMO.months = null;
+          promoLoadMonths(function(){ if (!(PROMO.job||{}).running || n > 60){ clearInterval(iv); PROMO.data = null; showPromoAdmin(); } });
+        }, 5000);
+      }).catch(function(){ alert("서버에 연결할 수 없습니다"); });
+  };
+  var b1 = document.getElementById("pvRecalc"); if (b1) b1.addEventListener("click", function(){ go(false); });
+  var b2 = document.getElementById("pvFetch"); if (b2) b2.addEventListener("click", function(){
+    if (confirm("K-System에 저장된 계정으로 로그인해 매출·덤출고 자료를 새로 받습니다(1~3분). 진행할까요?")) go(true); });
+  var b3 = document.getElementById("pvExcel"); if (b3) b3.addEventListener("click", promoAdminExcel);
+  var b4 = document.getElementById("pvSettle"); if (b4) b4.addEventListener("click", function(){
+    // 지금 보고 있는 월·기간 기준으로 서버가 엑셀을 만들어 내려줌 (5~15초)
+    var u = API + "/dum-promo-settle?token=" + encodeURIComponent(localStorage.getItem("dumToken")) + "&ym=" + encodeURIComponent(PROMO.ym) + "&mode=" + PROMO.mode;
+    if (PROMO.mode === "custom") u += "&from=" + encodeURIComponent(PROMO.from) + "&to=" + encodeURIComponent(PROMO.to);
+    b4.disabled = true; var t0 = b4.textContent; b4.textContent = "만드는 중... (10초 정도)";
+    setTimeout(function(){ b4.disabled = false; b4.textContent = t0; }, 12000);
+    location.href = u;
+  });
+}
+function promoAdminExcel(){
+  if (typeof XLSX==="undefined" || !PROMO.ym){ alert("엑셀 라이브러리를 불러오지 못했습니다"); return; }
+  var dealers = (PROMO.admin && PROMO.admin.dealers) || [];
+  if (!dealers.length){ alert("자료가 없습니다"); return; }
+  var rows = [["대리점","월","판정","품번","품목","대상매장","강도","행사기간","매출수량","지원가능","실제덤수량","실제덤액","인정액","초과수량","초과액","산식","비고","인정방식","수기 조정(누가·언제·메모)"]];
+  var withT = dealers.filter(function(o){ return o.targets; }), left = withT.length;
+  var finish = function(){
+    var wb = XLSX.utils.book_new();
+    var sum = [["권역","대리점","매출액(매출금액)","① 전체 덤(재고단가)","덤사용률(%)","② 공통 행사 인정","③ 자체행사 인정","한도 적용 대상","④ 한도 3.8%","⑤ 최종 초과","변상청구액","과세비중(%)",
+                "행사건수","행사 초과","정상","미사용","자체행사 덤","자체행사 강도초과"]];
+    dealers.forEach(function(o){ sum.push([promoRg(o), o.name, Math.round(o.salesAmt||0), Math.round(o.dumAmt||0), o.dumRate==null?"":Math.round(o.dumRate*10000)/100,
+      Math.round(o.commonAppr||0), Math.round(o.promoAppr||0), Math.round(o.pool||0), Math.round(o.limit||0), Math.round(o.overFinal||0), Math.round(o.compensation||0),
+      Math.round((o.taxRatio||0)*1000)/10, o.targets, o.over, o.ok, o.unused, Math.round(o.promoDumAmt||0), Math.round(o.excessAmt||0)]); });
+    var rg = [["권역","대리점수","매출액","① 전체 덤","덤사용률(%)","② 공통 인정","③ 자체행사 인정","한도 적용 대상","④ 한도 3.8%","한도 집행률(%)","⑤ 최종 초과","초과 대리점수","변상청구액","행사 초과","정상","미사용"]];
+    var rgRow = function(n, t){ rg.push([n, t.n, Math.round(t.salesAmt), Math.round(t.dumAmt), t.dumRate == null ? "" : Math.round(t.dumRate * 10000) / 100, Math.round(t.commonAppr), Math.round(t.promoAppr),
+      Math.round(t.pool), Math.round(t.limit), t.execRate == null ? "" : Math.round(t.execRate * 1000) / 10, Math.round(t.overFinal), t.overN, Math.round(t.compensation), t.over, t.ok, t.unused]); };
+    promoRgGroups(dealers).forEach(function(g){ rgRow(g.name, g.t); }); rgRow("전체", promoRgSum(dealers));
+    XLSX.utils.book_append_sheet(wb, sheetFromAOA(rg), "권역별");
+    XLSX.utils.book_append_sheet(wb, sheetFromAOA(sum), "덤 반영 순서(대리점별)");
+    XLSX.utils.book_append_sheet(wb, sheetFromAOA(rows), "행사별 판정");
+    var tag = PROMO.mode === "event" ? "_행사리스트기간" : (PROMO.mode === "custom" ? "_" + PROMO.from + "~" + PROMO.to : "_해당월");
+    XLSX.writeFile(wb, "자체행사_덤반영_" + PROMO.ym + tag + ".xlsx");
+  };
+  if (!left){ finish(); return; }
+  withT.forEach(function(o){
+    promoLoad(PROMO.ym, o.code, function(res){
+      (res.targets||[]).forEach(function(t){
+        rows.push([o.name, t.eventMonth || PROMO.ym, t.verdict, t.pcode, t.pname, t.storeSpec || (t.isOther ? "핵심매장 외 전 매장" : "전 매장"), t.noDum ? "개별 덤 불가" : t.intensity,
+          t.period, t.salesQty, t.allowQty, t.actualQty, Math.round(t.actualAmt), Math.round(t.approvedAmt), t.excessQty, Math.round(t.excessAmt), t.basis, t.bigo,
+          t.manual ? (t.manual.qty !== null && t.manual.qty !== undefined ? "수기 인정 " + t.manual.qty + "개" : "수기 전량 인정") : (t.rowId ? "직접 추가 · 강도 계산" : "강도 계산"),
+          t.manual ? (t.manual.byName || t.manual.by) + " " + t.manual.time + (t.manual.note ? " · " + t.manual.note : "") : ""]);
+      });
+      if (--left === 0) finish();
+    });
+  });
+}
+document.getElementById("promoAdminBtn").addEventListener("click", showPromoAdmin);
+
+/* ── 취합양식 파일: 사이트에서 올리기·받기·삭제 (관리자·권역담당자) ── */
+var PROMO_FILE_YM = null;
+function promoUploadMonths(){
+  var set = {}, now = new Date(), list = [];
+  (PROMO.months || []).forEach(function(m){ set[m] = 1; });
+  for (var i = -2; i <= 1; i++){ var d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    set[d.getFullYear() + "-" + (d.getMonth() < 9 ? "0" : "") + (d.getMonth() + 1)] = 1; }
+  for (var k in set) list.push(k);
+  return list.sort().reverse();
+}
+function promoRenderFiles(){
+  var box = document.getElementById("pvFilesBox");
+  if (!box) return;
+  var ym = PROMO_FILE_YM || PROMO.ym || promoUploadMonths()[0];
+  PROMO_FILE_YM = ym;
+  box.innerHTML = "<div class='pv-files'><h4>📂 취합양식 파일 — " + parseInt(ym.slice(5),10) + "월</h4><div class='pv-note'>불러오는 중...</div></div>";
+  fetch(API + "/dum-promo-files?token=" + encodeURIComponent(localStorage.getItem("dumToken")) + "&ym=" + ym)
+    .then(function(r){ return r.json(); }).then(function(res){
+      var files = (res && res.files) || [];
+      var opts = promoUploadMonths().map(function(m){ return "<option value='"+m+"'"+(m===ym?" selected":"")+">"+parseInt(m.slice(5),10)+"월 ("+m.slice(0,4)+")</option>"; }).join("");
+      var h = "<div class='pv-files'><h4>📂 취합양식 파일 <select id='pfMonth'>" + opts + "</select></h4>"
+        + "<div class='pv-note'>이 달에 반영되는 파일 전부입니다. 파일끼리 똑같은 행은 한 번만 계산하고, 같은 대상의 강도가 서로 다르면 아래 ‘확인필요’에 표시됩니다.</div>";
+      if (!files.length) h += "<div class='pv-note'>아직 파일이 없습니다.</div>";
+      files.forEach(function(f){
+        var who = f.kind === "pc" ? "<span class='pv-tag'>PC 폴더(자동)" + (f.excluded ? " · 제외됨" : "") + "</span>" : "<span class='pv-tag'>" + promoEsc(f.uploaderName) + "</span>";
+        var meta = f.time ? f.time : "";
+        if (f.kind === "upload") meta += " · " + (f.rows||0) + "행 · " + (f.dealers||[]).slice(0,6).join(", ") + ((f.dealers||[]).length>6 ? " 외 " + ((f.dealers||[]).length-6) + "곳" : "");
+        if (f.unknownDealers && f.unknownDealers.length) meta += " · ⚠ 대리점명 확인: " + f.unknownDealers.join(", ");
+        h += "<div class='pv-file'" + (f.excluded ? " style='opacity:.55'" : "") + "><span class='nm'>" + (f.excluded ? "<s>" + promoEsc(f.name) + "</s>" : promoEsc(f.name)) + "</span>" + who
+          + (f.kind === "upload" ? "<button data-dl='" + f.id + "'>받기</button>" : "")
+          + (f.kind === "pc" ? (f.excluded ? "<button data-inc='1'>다시 포함</button>" : "<button class='del' data-exc='1' data-nm='" + promoEsc(f.name) + "'>제외</button>") : "")
+          + (f.canDelete ? "<button class='del' data-del='" + f.id + "' data-nm='" + promoEsc(f.name) + "'>삭제</button>" : "")
+          + "<span class='meta'>" + promoEsc(meta) + "</span></div>";
+      });
+      h += "<div class='pv-up'><b>＋ 올리기</b><input type='file' id='pfFile' accept='.xlsx'>"
+        + "<button class='tool-btn primary' id='pfGo'>업로드</button><span id='pfMsg' class='pv-note' style='margin:0'></span></div>"
+        + "<div class='pv-note'>엑셀(.xlsx)만 · 머리글에 ‘대리점명’, ‘행사강도’가 있는 취합양식 · 올리면 위에서 고른 월에 반영 · 삭제는 본인이 올린 파일만 (관리자는 전체) · PC 폴더 자동 파일은 ‘제외’로 계산에서 뺄 수 있음(파일은 그대로)</div></div>";
+      box.innerHTML = h;
+      document.getElementById("pfMonth").addEventListener("change", function(){ PROMO_FILE_YM = this.value; promoRenderFiles(); });
+      var setEx = function(ex){
+        fetch(API + "/dum-promo-exclude", {method:"POST", headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({token: localStorage.getItem("dumToken"), ym: PROMO_FILE_YM, exclude: ex})})
+          .then(function(r){ return r.json(); }).then(function(res){
+            if (!res.ok){ alert(res.message || "처리 실패"); return; }
+            promoAfterFileChange((ex ? "제외했습니다" : "다시 포함했습니다") + ". 다시 계산 중입니다(10~30초)...");
+          }).catch(function(){ alert("서버에 연결할 수 없습니다"); });
+      };
+      box.querySelectorAll("[data-exc]").forEach(function(b){ b.addEventListener("click", function(){
+        if (confirm("'" + b.getAttribute("data-nm") + "' (PC 폴더 자동 파일)을 이 달 계산에서 뺄까요?\n바탕화면의 원본 파일은 지우지 않고, ‘다시 포함’으로 되돌릴 수 있습니다.")) setEx(true); }); });
+      box.querySelectorAll("[data-inc]").forEach(function(b){ b.addEventListener("click", function(){ setEx(false); }); });
+      box.querySelectorAll("[data-dl]").forEach(function(b){ b.addEventListener("click", function(){
+        location.href = API + "/dum-promo-file?token=" + encodeURIComponent(localStorage.getItem("dumToken")) + "&id=" + b.getAttribute("data-dl"); }); });
+      box.querySelectorAll("[data-del]").forEach(function(b){ b.addEventListener("click", function(){
+        if (!confirm("'" + b.getAttribute("data-nm") + "' 파일을 삭제할까요? 이 파일의 행사는 계산에서 빠집니다.")) return;
+        fetch(API + "/dum-promo-file-del", {method:"POST", headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({token: localStorage.getItem("dumToken"), id: b.getAttribute("data-del")})})
+          .then(function(r){ return r.json(); }).then(function(res){
+            if (!res.ok){ alert(res.message || "삭제 실패"); return; }
+            promoAfterFileChange("삭제했습니다. 다시 계산 중입니다(10~30초)...");
+          }).catch(function(){ alert("서버에 연결할 수 없습니다"); });
+      }); });
+      document.getElementById("pfFile").addEventListener("change", function(){
+        var f = this.files[0], m = f && f.name.match(/(\d{1,2})\s*월/);
+        if (m){ var mm = parseInt(m[1],10), cand = promoUploadMonths().filter(function(x){ return parseInt(x.slice(5),10) === mm; })[0];
+          if (cand && cand !== PROMO_FILE_YM){ document.getElementById("pfMonth").value = cand; PROMO_FILE_YM = cand;
+            document.getElementById("pfMsg").textContent = "파일 이름을 보고 " + mm + "월로 맞췄습니다. 다르면 월을 바꿔주세요."; } }
+      });
+      document.getElementById("pfGo").addEventListener("click", promoUpload);
+      promoRenderCommon();
+      promoRenderForced();
+    }).catch(function(){ box.innerHTML = ""; });
+}
+function promoUpload(){
+  var inp = document.getElementById("pfFile"), msg = document.getElementById("pfMsg"), f = inp && inp.files[0];
+  var ym = document.getElementById("pfMonth").value;
+  if (!f){ alert("올릴 파일을 선택해주세요"); return; }
+  if (!/\.xlsx$/i.test(f.name)){ alert("엑셀(.xlsx) 파일만 올릴 수 있습니다"); return; }
+  if (f.size > 15*1024*1024){ alert("파일이 너무 큽니다 (최대 15MB)"); return; }
+  if (!confirm(f.name + " → " + parseInt(ym.slice(5),10) + "월 취합양식으로 올릴까요?")) return;
+  var btn = document.getElementById("pfGo"); btn.disabled = true;
+  // 큰 파일(수 MB)은 읽기·검사에 20~60초 걸림 → 경과 시간 표시, 실패하면 이유를 꼭 보여줌 (2026-10-07: 조경석 6.7MB 파일이 말없이 실패)
+  var t0 = Date.now(), tick = setInterval(function(){ msg.textContent = "올리는 중... " + Math.round((Date.now() - t0) / 1000) + "초 (큰 파일은 1분까지 걸릴 수 있어요. 창을 닫지 마세요)"; }, 1000);
+  var stop = function(){ clearInterval(tick); btn.disabled = false; };
+  msg.textContent = "파일 읽는 중...";
+  var rd = new FileReader();
+  rd.onerror = function(){
+    stop(); msg.textContent = "";
+    alert("파일을 읽지 못했습니다.\n· 엑셀에서 열려 있으면 닫고 다시 선택해주세요\n· 카카오톡·메일에서 바로 고르지 말고, 바탕화면 등에 저장한 뒤 그 파일을 골라주세요\n· 회사 보안(DRM)이 걸린 파일이면 보안 해제 후 올려주세요");
+  };
+  rd.onload = function(){
+    var b64 = String(rd.result).split(",")[1] || "";
+    var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function(){ if (ctl) ctl.abort(); }, 180000);
+    fetch(API + "/dum-promo-upload", {method:"POST", headers:{"Content-Type":"application/json"}, signal: ctl ? ctl.signal : undefined,
+      body: JSON.stringify({token: localStorage.getItem("dumToken"), ym: ym, name: f.name, data: b64})})
+      .then(function(r){
+        return r.text().then(function(tx){
+          try { return JSON.parse(tx); }
+          catch (e){ return {ok: false, message: "서버 응답 오류 (HTTP " + r.status + "). " + (r.status === 401 ? "로그인이 만료되었습니다. 다시 로그인해주세요." : "잠시 뒤 다시 올려주세요.")}; }
+        });
+      }).then(function(res){
+        clearTimeout(to); stop();
+        if (!res.ok){ msg.textContent = "⚠ " + (res.message || "업로드 실패"); alert(res.message || "업로드 실패"); return; }
+        var it = res.item, t = it.rows + "행을 읽었습니다 (" + it.dealers.join(", ") + ").";
+        if (it.unknownDealers && it.unknownDealers.length) t += "\n⚠ 대리점명을 확인해주세요: " + it.unknownDealers.join(", ");
+        alert("업로드 완료\n" + t + "\n\n다시 계산 중입니다(10~30초).");
+        promoAfterFileChange("다시 계산 중입니다(10~30초)...");
+      }).catch(function(e){
+        clearTimeout(to); stop();
+        var why = e && e.name === "AbortError" ? "3분이 지나도 응답이 없어 멈췄습니다" : "서버에 연결할 수 없습니다";
+        msg.textContent = "⚠ " + why; alert(why + ".\n잠시 뒤 다시 올려주세요. 계속 안 되면 파일 이름과 시간을 관리자에게 알려주세요.");
+      });
+  };
+  rd.readAsDataURL(f);
+}
+function promoAfterFileChange(text){
+  var msg = document.getElementById("pfMsg"); if (msg) msg.textContent = text;
+  var n = 0, started = false, t0 = (PROMO.job||{}).time, iv = setInterval(function(){
+    n++; PROMO.months = null;
+    promoLoadMonths(function(){
+      var run = (PROMO.job||{}).running; if (run) started = true;
+      // 계산이 3초 안에 끝나 '진행 중'을 못 봤어도, 끝난 시각이 바뀌었으면 완료로 봄
+      if ((started && !run) || (!run && (PROMO.job||{}).time !== t0) || n > 20){ clearInterval(iv); PROMO.data = null; PROMO.ym = PROMO_FILE_YM; showPromoAdmin(); }
+    });
+  }, 3000);
+}
+
+/* ── 📣 전체 대리점 공통 행사 (신상품 출시 물량지원 등) — 월마다 여러 개, 추가·수정·삭제 ── */
+var PROMO_CEDIT = null;   // 수정 중인 행사 (없으면 새로 추가)
+function promoRenderCommon(){
+  var box = document.getElementById("pvCommonBox"); if (!box) return;
+  var ym = PROMO_FILE_YM;
+  fetch(API + "/dum-promo-common?token=" + encodeURIComponent(localStorage.getItem("dumToken")) + "&ym=" + ym)
+    .then(function(r){ return r.json(); }).then(function(res){
+      var evs = (res && res.events) || [], me = localStorage.getItem("dumId");
+      var rdTxt = function(r){ return r === "r1" ? "1차만" : (r === "r2" ? "2차만" : "월 전체"); };
+      var h = "<div class='pv-common'><h4>📣 전체 대리점 공통 행사 — " + parseInt(ym.slice(5),10) + "월 <span class='pv-tag'>" + evs.length + "건</span>"
+        + "<button class='tool-btn primary' id='pcAdd'>＋ 공통 행사 추가</button>"
+        + "<button class='tool-btn' id='pcCopy' title='지난달 공통 행사를 이 달로 그대로 가져옵니다'>🔄 전월 내용 동기화</button></h4>"
+        + "<div class='pv-note'>신상품 출시 물량지원처럼 모든 대리점에 같은 강도로 주는 행사. 그 품목을 판매했거나 덤이 나간 대리점마다 자동으로 판정됩니다 "
+        + "순서: 공통 행사 인정이 먼저 → 넘는 덤은 그 대리점 자체 취합양식 행사로 → 그다음 3.8% 한도. 월은 위 ‘취합양식 파일’에서 고른 월.</div>";
+      if (!evs.length) h += "<div class='pv-note'>등록된 공통 행사가 없습니다.</div>";
+      evs.forEach(function(e){
+        var mine = isSuper() || e.by === me;
+        h += "<div class='pv-ev'><span class='nm'>" + promoEsc(e.name) + "</span> <span class='pv-tag'>강도 " + promoEsc(e.intensity) + " · " + rdTxt(e.round) + "</span>"
+          + (e.copiedFrom ? " <span class='pv-tag'>전월 동기화</span>" : "")
+          + (mine ? "<button data-ced='" + promoEsc(e.id) + "'>수정</button><button class='del' data-cdel='" + promoEsc(e.id) + "' data-nm='" + promoEsc(e.name) + "'>삭제</button>" : "")
+          + "<div class='it'>품목 " + e.items.length + "개: " + e.items.map(function(i){ return promoEsc(i.pname || i.pcode); }).join(", ")
+          + (e.note ? "<br>메모: " + promoEsc(e.note) : "") + "<br>" + promoEsc((e.byName||e.by) + " · " + e.time + (e.editedAt ? " (수정 " + e.editedBy + " · " + e.editedAt + ")" : "")) + "</div></div>";
+      });
+      h += "<div class='pv-add' id='pcForm'><div class='pick' id='pcTitle'>＋ 공통 행사 추가</div>"
+        + "<div class='row'><input class='nm' id='pcName' placeholder='행사명 (예: 신상품 ○○ 출시 물량지원)' style='flex:1 1 260px' maxlength='60'></div>"
+        + "<div class='row'><input class='q' id='pcQ' placeholder='품목명·품번 검색해서 클릭하면 추가 (여러 개 가능)'></div>"
+        + "<div class='res' id='pcRes'></div><div class='pv-chips' id='pcChips'></div>"
+        + "<div class='row'><input id='pcInt' placeholder='강도: 5+1 / 5+1(100개) / 대리점당 10개' style='flex:1 1 200px'>"
+        + "<select id='pcRd'><option value=''>월 전체</option><option value='r1'>1차만</option><option value='r2'>2차만</option></select></div>"
+        + "<div class='row'><input id='pcNote' placeholder='메모 (선택)' style='flex:1 1 220px' maxlength='100'>"
+        + "<button class='tool-btn primary' id='pcSave'>저장</button><button class='tool-btn' id='pcCancel'>닫기</button></div></div></div>";
+      box.innerHTML = h;
+      var form = document.getElementById("pcForm"), chips = [];
+      var drawChips = function(){
+        document.getElementById("pcChips").innerHTML = chips.map(function(c, i){ return "<span>" + promoEsc(c.pname || c.pcode) + "<b data-ci='" + i + "'>×</b></span>"; }).join("")
+          || "<span style='background:none;color:var(--muted);font-weight:400'>고른 품목이 여기 표시됩니다</span>";
+        document.querySelectorAll("#pcChips [data-ci]").forEach(function(x){ x.addEventListener("click", function(){ chips.splice(+x.getAttribute("data-ci"), 1); drawChips(); }); });
+      };
+      var tmr = null, q = document.getElementById("pcQ"), resBox = document.getElementById("pcRes");
+      var search = function(){
+        fetch(API + "/dum-promo-items?token=" + encodeURIComponent(localStorage.getItem("dumToken")) + "&ym=" + ym + "&code=&q=" + encodeURIComponent(q.value.trim()))
+          .then(function(r){ return r.json(); }).then(function(r){
+            var items = (r && r.items) || [];
+            resBox.innerHTML = items.map(function(it){
+              return "<div data-pc='" + promoEsc(it.pcode) + "' data-pn='" + promoEsc(it.pname) + "'><span>" + promoEsc(it.pname) + " <small>" + promoEsc(it.pcode) + "</small></span>"
+                + "<small>전 대리점 매출 " + promoFmtQ(it.salesQty) + " · 덤 " + promoFmtQ(it.dumQty) + "</small></div>"; }).join("")
+              || "<div><small>" + (q.value.trim() ? "검색 결과가 없습니다" : "품목명이나 품번을 입력하세요") + "</small></div>";
+            resBox.querySelectorAll("[data-pc]").forEach(function(d){ d.addEventListener("click", function(){
+              var pc = d.getAttribute("data-pc");
+              if (!chips.some(function(c){ return c.pcode === pc; })) chips.push({pcode: pc, pname: d.getAttribute("data-pn")});
+              drawChips(); }); });
+          });
+      };
+      q.addEventListener("input", function(){ clearTimeout(tmr); tmr = setTimeout(search, 300); });
+      var open = function(ev){
+        PROMO_CEDIT = ev || null; chips = ev ? ev.items.map(function(i){ return {pcode: i.pcode, pname: i.pname}; }) : [];
+        document.getElementById("pcTitle").textContent = ev ? "✎ 공통 행사 수정 — " + ev.name : "＋ 공통 행사 추가";
+        document.getElementById("pcName").value = ev ? ev.name : ""; document.getElementById("pcInt").value = ev ? ev.intensity : "";
+        document.getElementById("pcRd").value = ev ? (ev.round || "") : ""; document.getElementById("pcNote").value = ev ? (ev.note || "") : "";
+        q.value = ""; resBox.innerHTML = ""; drawChips(); form.classList.add("on"); document.getElementById("pcName").focus();
+      };
+      document.getElementById("pcAdd").addEventListener("click", function(){ open(null); });
+      document.getElementById("pcCopy").addEventListener("click", function(){
+        var cm = parseInt(ym.slice(5), 10), pm = (cm + 10) % 12 + 1;
+        if (!confirm("전월(" + pm + "월) 전체 대리점 공통 행사를 " + cm + "월로 동기화할까요?\n(행사명·품목·강도·차수 그대로. 동기화한 뒤 ‘수정’으로 고칠 수 있습니다)")) return;
+        fetch(API + "/dum-promo-common-copy", {method:"POST", headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({token: localStorage.getItem("dumToken"), ym: ym})})
+          .then(function(r){ return r.json(); }).then(function(r){
+            if (!r.ok){ alert(r.message || "동기화 실패"); return; }
+            promoAfterFileChange("전월 공통 행사 " + r.count + "건을 동기화했습니다. 다시 계산 중입니다(10~30초)...");
+          }).catch(function(){ alert("서버에 연결할 수 없습니다"); });
+      });
+      document.getElementById("pcCancel").addEventListener("click", function(){ form.classList.remove("on"); });
+      box.querySelectorAll("[data-ced]").forEach(function(b){ b.addEventListener("click", function(){
+        open(evs.filter(function(e){ return e.id === b.getAttribute("data-ced"); })[0]); }); });
+      box.querySelectorAll("[data-cdel]").forEach(function(b){ b.addEventListener("click", function(){
+        if (!confirm("공통 행사 '" + b.getAttribute("data-nm") + "'을(를) 삭제할까요? (다시 계산 10~30초)")) return;
+        fetch(API + "/dum-promo-common-del", {method:"POST", headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({token: localStorage.getItem("dumToken"), ym: ym, id: b.getAttribute("data-cdel")})})
+          .then(function(r){ return r.json(); }).then(function(r){
+            if (!r.ok){ alert(r.message || "삭제 실패"); return; }
+            promoAfterFileChange("공통 행사를 삭제했습니다. 다시 계산 중입니다(10~30초)...");
+          });
+      }); });
+      document.getElementById("pcSave").addEventListener("click", function(){
+        var body = {token: localStorage.getItem("dumToken"), ym: ym, id: PROMO_CEDIT ? PROMO_CEDIT.id : null,
+          name: document.getElementById("pcName").value.trim(), items: chips, intensity: document.getElementById("pcInt").value.trim(),
+          round: document.getElementById("pcRd").value, note: document.getElementById("pcNote").value};
+        if (!body.name){ alert("행사명을 입력해주세요"); return; }
+        if (!chips.length){ alert("품목을 하나 이상 골라주세요"); return; }
+        if (!body.intensity){ alert("강도를 입력해주세요 (예: 5+1, 대리점당 10개)"); return; }
+        var btn = this; btn.disabled = true;
+        fetch(API + "/dum-promo-common-save", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)})
+          .then(function(r){ return r.json(); }).then(function(r){
+            btn.disabled = false;
+            if (!r.ok){ alert(r.message || "저장 실패"); return; }
+            form.classList.remove("on");
+            promoAfterFileChange((PROMO_CEDIT ? "수정했습니다" : "추가했습니다") + ". 다시 계산 중입니다(10~30초)...");
+          }).catch(function(){ btn.disabled = false; alert("서버에 연결할 수 없습니다"); });
+      });
+    }).catch(function(){ box.innerHTML = ""; });
+}
+
+/* ── 🚫 자체행사 지원 불가 (대리점·품목·기간 → 자체행사 인정 안 함, 3.8% 한도 안에서 처리) ── */
+var PROMO_FORCED_PREFILL = null;
+function promoOpenForced(pre){
+  PROMO_FORCED_PREFILL = pre || null;
+  var box = document.getElementById("pvForcedBox");
+  if (!box){ alert("자체행사 현황 화면에서 사용할 수 있습니다"); return; }
+  promoRenderForced(true);
+}
+function promoRenderForced(openForm){
+  var box = document.getElementById("pvForcedBox"); if (!box) return;
+  var fym = PROMO.ym || PROMO_FILE_YM, fmon = parseInt(String(fym).slice(5), 10) + "월";
+  var pmon = (parseInt(String(fym).slice(5), 10) + 10) % 12 + 1 + "월";
+  fetch(API + "/dum-promo-forced?token=" + encodeURIComponent(localStorage.getItem("dumToken")) + "&ym=" + encodeURIComponent(fym))
+    .then(function(r){ return r.json(); }).then(function(res){
+      var rules = (res && res.rules) || [], me = localStorage.getItem("dumId");
+      var stat = {}; ((PROMO.admin && PROMO.admin.checks && PROMO.admin.checks.forcedRules) || []).forEach(function(x){ stat[x.id] = x; });
+      var md = function(d){ return String(d||"").slice(5).replace("-", "/"); };
+      var h = "<div class='pv-forced'><h4>🚫 " + fmon + " 자체행사 지원 불가 <span class='pv-tag'>" + rules.length + "건</span>"
+        + "<button class='tool-btn primary' id='pfxAdd'>＋ 지원 불가 추가</button>"
+        + "<button class='tool-btn' id='pfxCopy' title='지난달 지원 불가를 이 달로 그대로 가져옵니다 (기간은 한 달 뒤로)'>🔄 전월 내용 동기화</button></h4>"
+        + "<div class='pv-note'>지정한 품목을 지정한 기간(며칠~며칠)에 올린 덤은 자체행사로 인정하지 않습니다 (신상품 공통행사는 그대로, ‘신상품도 제외’를 체크하면 공통행사로도 인정 안 함). 그 덤은 3.8% 한도 안에서 먼저 처리되고, 한도를 넘는 만큼만 변상. 대리점을 비우면 전체 대리점. <b>월마다 따로</b> 등록합니다 — 위에서 월을 바꾸면 그 달 것만 보이고 그 달 계산에만 들어갑니다.</div>";
+      if (!rules.length) h += "<div class='pv-note'>" + fmon + "에 등록된 자체행사 지원 불가가 없습니다. (등록하면 그 기간 덤은 자체행사로 인정하지 않고 3.8% 한도 안에서 처리)</div>";
+      rules.slice().reverse().forEach(function(r){
+        var mine = isSuper() || r.by === me, st = stat[r.id];
+        var qtxt = function(i){ return (i.qty === null || i.qty === undefined) ? "기간 덤 전부" : promoFmtQ(i.qty) + "개까지"; };
+        h += "<div class='pv-ev' data-fxid='" + promoEsc(r.id) + "'><span class='nm'>" + promoEsc(r.dealerName || "전체 대리점") + "</span> <span class='pv-tag'>" + md(r.from) + " ~ " + md(r.to) + "</span>"
+          + (r.copiedFrom ? " <span class='pv-tag'>전월 동기화</span>" : "")
+          + " <span class='pv-tag' style='" + (r.noCommon ? "background:#fee2e2;color:#b91c1c" : "") + "'>" + (r.noCommon ? "신상품도 제외 → 3.8%만" : "신상품은 인정") + "</span>"
+          + (mine ? "<button class='del' data-fxdel='" + promoEsc(r.id) + "'>삭제</button>" : "")
+          + "<div class='it'>" + (mine
+              ? "<div class='fxd'>기간 <input type='date' class='fxf' value='" + promoEsc(r.from) + "'> ~ <input type='date' class='fxt' value='" + promoEsc(r.to) + "'></div>"
+                + "<label class='fxd' style='cursor:pointer'><input type='checkbox' class='fxnc'" + (r.noCommon ? " checked" : "") + "> 신상품(공통 행사) 인정도 안 함 → 3.8% 한도에서만 사용</label>"
+                + r.items.map(function(i, k){ return "<div class='fxi'><span>" + promoEsc(i.pname || i.pcode) + "</span>지원 불가 <input type='number' class='fxq' data-k='" + k + "' min='0' step='1' placeholder='전부' value='"
+                  + (i.qty === null || i.qty === undefined ? "" : i.qty) + "'>개</div>"; }).join("")
+                + "<div class='pv-note' style='margin:2px 0'>수량 = 대리점마다 이 품목 덤을 이만큼까지 지원 불가 (먼저 나간 출고부터), 비우면 기간 덤 전부</div>"
+                + "<button class='tool-btn primary' data-fxsave='" + promoEsc(r.id) + "'>수정 저장</button> <span class='fxst' style='font-weight:700;color:var(--over)'>기간·체크·수량을 바꾸면 자동 저장됩니다</span>"
+              : "품목: " + r.items.map(function(i){ return promoEsc(i.pname || i.pcode) + " (" + qtxt(i) + ")"; }).join(", "))
+          + (r.note ? "<br>메모: " + promoEsc(r.note) : "")
+          + (st ? "<br><b style='color:var(--over)'>" + parseInt(PROMO.ym.slice(5),10) + "월 적용: 덤 " + promoFmtQ(st.qty) + "개 · " + fmtWon(st.amt) + (st.dealers.length ? " (" + promoEsc(st.dealers.join(", ")) + ")" : "") + "</b>" : "")
+          + "<br>" + promoEsc((r.byName || r.by) + " · " + r.time + (r.editedAt ? " (수정 " + (r.editedBy || "") + " " + r.editedAt + ")" : "")) + "</div></div>";
+      });
+      // 지원 불가 품목인데 대리점 취합양식에 따로 적힌 경우 → 알림 + 대리점·품목마다 선택 (기본 = 지원 불가 유지, 2026-11-03)
+      var oc = (PROMO.ym === fym && PROMO.admin && PROMO.admin.checks && PROMO.admin.checks.forcedOwnConflicts) || [];
+      if (oc.length){
+        h += "<div class='pv-ev' style='border:2px solid #f59e0b;background:#fffbeb'><span class='nm'>⚠ 지원 불가 품목이 대리점 자체행사(취합양식)에도 적혀 있어요 <span class='pv-tag'>" + oc.length + "건</span></span>"
+          + "<div class='pv-note' style='margin:4px 0'>기본은 <b>지원 불가</b>(자체행사 인정 안 함)예요. <b>자체행사 인정</b>을 누르면 그 대리점이 취합양식에 적은 매장 덤만 원래 순서(신상품 먼저 → 자체행사 → 3.8% 한도, 한도가 남으면 한도 먼저)로 계산해요. 고른 건 ‘전월 내용 동기화’ 때 다음 달로도 넘어가요.</div>";
+        oc.forEach(function(c){
+          h += "<div class='it' style='border-top:1px dashed var(--line);padding:6px 0'><b>" + promoEsc(c.dealer) + "</b> · " + promoEsc(c.pname)
+            + " · 취합양식 " + promoEsc((c.intensity || []).join(", ") || "강도 빈칸") + (c.row ? " (" + promoEsc(c.sheet || "") + " " + c.row + "행)" : "")
+            + "<br>지원 불가 " + md(c.from) + "~" + md(c.to) + (c.note ? " · " + promoEsc(c.note) : "") + " · 해당 덤 " + promoFmtQ(c.qty) + "개 · " + fmtWon(c.amt)
+            + (c.stores && c.stores.length ? " · 매장 " + promoEsc(c.stores.slice(0, 4).join(", ") + (c.stores.length > 4 ? " 외 " + (c.stores.length - 4) + "곳" : "")) : "")
+            + "<br>지금: <b style='color:" + (c.allowed ? "#15803d" : "var(--over)") + "'>" + (c.allowed ? "✔ 자체행사 인정" : "🚫 지원 불가") + "</b> "
+            + "<button class='tool-btn" + (c.allowed ? "" : " primary") + "' data-ook='0' data-rid='" + promoEsc(c.ruleId) + "' data-dc='" + promoEsc(c.dealerCode) + "' data-pc='" + promoEsc(c.pcode) + "'" + (c.allowed ? "" : " disabled") + ">지원 불가 유지</button> "
+            + "<button class='tool-btn" + (c.allowed ? " primary" : "") + "' data-ook='1' data-rid='" + promoEsc(c.ruleId) + "' data-dc='" + promoEsc(c.dealerCode) + "' data-pc='" + promoEsc(c.pcode) + "'" + (c.allowed ? " disabled" : "") + ">자체행사 인정</button></div>";
+        });
+        h += "</div>";
+      }
+      var dl = ((PROMO.admin && PROMO.admin.dealers) || []).slice().sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+      var rng = promoMonthRange(fym);
+      h += "<div class='pv-add' id='pfxForm'><div class='pick'>＋ " + fmon + " 자체행사 지원 불가 추가 <small style='font-weight:400'>(" + fmon + " 계산에만 적용)</small></div>"
+        + "<div class='row'><select id='pfxDealer'><option value=''>전체 대리점</option>" + dl.map(function(o){ return "<option value='" + promoEsc(o.code) + "'>" + promoEsc(o.name) + "</option>"; }).join("") + "</select>"
+        + "<input type='date' id='pfxFrom' value='" + rng[0] + "'><span class='pv-sep'>~</span><input type='date' id='pfxTo' value='" + rng[1] + "'></div>"
+        + "<div class='row'><input class='q' id='pfxQ' placeholder='품목명·품번 검색해서 클릭하면 추가 (여러 개 가능)'></div>"
+        + "<div class='res' id='pfxRes'></div><div class='pv-chips' id='pfxChips'></div>"
+        + "<div class='row'><label style='display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700'><input type='checkbox' id='pfxNoCommon' style='width:18px;height:18px'> 신상품(공통 행사) 인정도 안 함 → 3.8% 한도에서만 사용</label></div>"
+        + "<div class='row'><input id='pfxNote' placeholder='메모 (예: 17일~24일 행사 제외분)' style='flex:1 1 240px' maxlength='100'>"
+        + "<button class='tool-btn primary' id='pfxSave'>저장</button><button class='tool-btn' id='pfxCancel'>닫기</button></div></div></div>";
+      box.innerHTML = h;
+      var form = document.getElementById("pfxForm"), chips = [], q = document.getElementById("pfxQ"), resBox = document.getElementById("pfxRes"), tmr = null;
+      var drawChips = function(){
+        document.getElementById("pfxChips").innerHTML = chips.map(function(c, i){ return "<span>" + promoEsc(c.pname || c.pcode)
+          + " <input type='number' class='cq' data-cq='" + i + "' min='0' step='1' placeholder='전부' title='지원 불가 수량 (비우면 기간 덤 전부)' value='" + (c.qty === null || c.qty === undefined ? "" : c.qty) + "'>개"
+          + "<b data-ci='" + i + "'>×</b></span>"; }).join("")
+          || "<span style='background:none;color:var(--muted);font-weight:400'>고른 품목이 여기 표시됩니다</span>";
+        document.querySelectorAll("#pfxChips [data-ci]").forEach(function(x){ x.addEventListener("click", function(){ chips.splice(+x.getAttribute("data-ci"), 1); drawChips(); }); });
+        document.querySelectorAll("#pfxChips [data-cq]").forEach(function(x){ x.addEventListener("input", function(){ var c = chips[+x.getAttribute("data-cq")]; if (c) c.qty = x.value === "" ? null : +x.value; }); });
+      };
+      var search = function(){
+        var dc = document.getElementById("pfxDealer").value;
+        fetch(API + "/dum-promo-items?token=" + encodeURIComponent(localStorage.getItem("dumToken")) + "&ym=" + (PROMO.ym || PROMO_FILE_YM) + "&code=" + encodeURIComponent(dc) + "&q=" + encodeURIComponent(q.value.trim()))
+          .then(function(r){ return r.json(); }).then(function(r){
+            var items = (r && r.items) || [];
+            resBox.innerHTML = items.map(function(it){
+              return "<div data-pc='" + promoEsc(it.pcode) + "' data-pn='" + promoEsc(it.pname) + "'><span>" + promoEsc(it.pname) + " <small>" + promoEsc(it.pcode) + "</small></span>"
+                + "<small>매출 " + promoFmtQ(it.salesQty) + " · 덤 " + promoFmtQ(it.dumQty) + "</small></div>"; }).join("")
+              || "<div><small>" + (q.value.trim() ? "검색 결과가 없습니다" : "품목명이나 품번을 입력하세요") + "</small></div>";
+            resBox.querySelectorAll("[data-pc]").forEach(function(d){ d.addEventListener("click", function(){
+              var pc = d.getAttribute("data-pc");
+              if (!chips.some(function(c){ return c.pcode === pc; })) chips.push({pcode: pc, pname: d.getAttribute("data-pn")});
+              drawChips(); }); });
+          });
+      };
+      q.addEventListener("input", function(){ clearTimeout(tmr); tmr = setTimeout(search, 300); });
+      var open = function(pre){
+        chips = pre && pre.items ? pre.items.slice() : [];
+        document.getElementById("pfxDealer").value = pre && pre.dealerCode ? pre.dealerCode : "";
+        document.getElementById("pfxNoCommon").checked = false;
+        q.value = ""; resBox.innerHTML = ""; drawChips(); form.classList.add("on");
+        setTimeout(function(){ form.scrollIntoView({behavior: "smooth", block: "center"}); }, 50);
+      };
+      document.getElementById("pfxAdd").addEventListener("click", function(){ open(null); });
+      var post = function(url, body, done){
+        body.token = localStorage.getItem("dumToken");
+        fetch(API + url, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)})
+          .then(function(r){ return r.json(); }).then(done).catch(function(){ alert("서버에 연결할 수 없습니다"); });
+      };
+      box.querySelectorAll("[data-ook]").forEach(function(b){ b.addEventListener("click", function(){
+        var allow = b.getAttribute("data-ook") === "1";
+        if (!confirm(allow ? "이 대리점이 취합양식에 적은 매장 덤을 자체행사로 인정할까요?\n(신상품 먼저 → 자체행사 → 3.8% 한도 순서, 10~30초 다시 계산)" : "다시 지원 불가로 되돌릴까요? (10~30초 다시 계산)")) return;
+        b.disabled = true;
+        post("/dum-promo-forced-ownok", {id: b.getAttribute("data-rid"), dealerCode: b.getAttribute("data-dc"), pcode: b.getAttribute("data-pc"), allow: allow}, function(r){
+          if (!r.ok){ b.disabled = false; alert(r.message || "저장 실패"); return; }
+          promoAfterFileChange((allow ? "자체행사 인정으로" : "지원 불가로") + " 바꿨습니다. 다시 계산 중입니다(10~30초)...");
+        });
+      }); });
+      document.getElementById("pfxCopy").addEventListener("click", function(){
+        if (!confirm("전월(" + pmon + ") 자체행사 지원 불가를 " + fmon + "로 동기화할까요?\n(기간은 한 달 뒤로 옮기고, 품목·수량·대리점은 그대로. 동기화한 뒤 수량·기간을 고칠 수 있습니다)")) return;
+        post("/dum-promo-forced-copy", {ym: fym}, function(r){
+          if (!r.ok){ alert(r.message || "동기화 실패"); return; }
+          promoAfterFileChange("전월 내용 " + r.count + "건을 동기화했습니다. 다시 계산 중입니다(10~30초)...");
+        });
+      });
+      // 기간·체크·수량을 바꾸면 바로 저장 → 다시 계산 (버튼 안 눌러도 됨, 2026-11-02)
+      var saveCard = function(id, auto){
+        var card = box.querySelector("[data-fxid='" + id + "']"), b = box.querySelector("[data-fxsave='" + id + "']");
+        var r0 = rules.filter(function(x){ return x.id === id; })[0]; if (!r0 || !card) return;
+        var st = card.querySelector(".fxst");
+        var bad = false, items = r0.items.map(function(i, k){
+          var v = card.querySelector(".fxq[data-k='" + k + "']").value.trim();
+          if (v !== "" && !(+v >= 0)) bad = true;
+          return {pcode: i.pcode, pname: i.pname, qty: v === "" ? null : +v}; });
+        var f = card.querySelector(".fxf").value, t = card.querySelector(".fxt").value;
+        if (bad){ if (auto){ st.textContent = "⚠ 수량을 확인해주세요 (저장 안 됨)"; } else alert("수량을 확인해주세요"); return; }
+        if (!f || !t || f > t){ if (auto){ st.textContent = "⚠ 기간을 확인해주세요 (저장 안 됨)"; } else alert("기간을 확인해주세요"); return; }
+        if (b) b.disabled = true; st.textContent = "저장 중...";
+        post("/dum-promo-forced-update", {id: id, items: items, from: f, to: t, noCommon: card.querySelector(".fxnc").checked}, function(r){
+          if (b) b.disabled = false;
+          if (!r.ok){ st.textContent = "⚠ 저장 실패"; alert(r.message || "저장 실패"); return; }
+          st.textContent = "✔ 저장됨 · 다시 계산 중...";
+          promoAfterFileChange("수정했습니다. 다시 계산 중입니다(10~30초)...");
+        });
+      };
+      box.querySelectorAll("[data-fxsave]").forEach(function(b){ b.addEventListener("click", function(){ saveCard(b.getAttribute("data-fxsave"), false); }); });
+      box.querySelectorAll("[data-fxid]").forEach(function(card){
+        var id = card.getAttribute("data-fxid"), tm = null;
+        card.querySelectorAll(".fxf,.fxt,.fxnc,.fxq").forEach(function(x){ x.addEventListener("change", function(){
+          var st = card.querySelector(".fxst"); if (st) st.textContent = "바뀐 내용 저장 대기...";
+          clearTimeout(tm); tm = setTimeout(function(){ saveCard(id, true); }, 800); }); });
+      });
+      document.getElementById("pfxCancel").addEventListener("click", function(){ form.classList.remove("on"); });
+      box.querySelectorAll("[data-fxdel]").forEach(function(b){ b.addEventListener("click", function(){
+        if (!confirm("이 지원 불가를 삭제할까요? 그 덤은 다시 자체행사로 인정될 수 있습니다 (10~30초)")) return;
+        fetch(API + "/dum-promo-forced-del", {method:"POST", headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({token: localStorage.getItem("dumToken"), id: b.getAttribute("data-fxdel")})})
+          .then(function(r){ return r.json(); }).then(function(r){
+            if (!r.ok){ alert(r.message || "삭제 실패"); return; }
+            promoAfterFileChange("자체행사 지원 불가를 삭제했습니다. 다시 계산 중입니다(10~30초)...");
+          });
+      }); });
+      document.getElementById("pfxSave").addEventListener("click", function(){
+        var sel = document.getElementById("pfxDealer");
+        var body = {token: localStorage.getItem("dumToken"), dealerCode: sel.value, dealerName: sel.value ? sel.options[sel.selectedIndex].text : "",
+          items: chips, from: document.getElementById("pfxFrom").value, to: document.getElementById("pfxTo").value, note: document.getElementById("pfxNote").value, month: fym, noCommon: document.getElementById("pfxNoCommon").checked};
+        if (!chips.length){ alert("품목을 하나 이상 골라주세요"); return; }
+        if (chips.some(function(c){ return c.qty !== null && c.qty !== undefined && !(c.qty >= 0); })){ alert("수량을 확인해주세요"); return; }
+        if (!body.from || !body.to || body.from > body.to){ alert("기간을 확인해주세요"); return; }
+        if ((body.from.slice(0, 7) !== fym || body.to.slice(0, 7) !== fym) && !confirm("⚠ 지금 " + fmon + " 칸에 등록하는데 기간(" + body.from + " ~ " + body.to + ")에 다른 달이 들어 있습니다.\n" + fmon + " 계산에만 들어가니, 다른 달에 넣으려면 위에서 월을 바꾼 뒤 등록하세요.\n그래도 " + fmon + "에 등록할까요?")) return;
+        if (!confirm("[" + fmon + "] " + (body.dealerName || "전체 대리점") + " · " + chips.length + "품목 · " + body.from + " ~ " + body.to + "\n이 기간 덤은 자체행사로 인정하지 않고" + (body.noCommon ? " 신상품(공통 행사)으로도 인정하지 않고" : "") + " 3.8% 한도 안에서 처리할까요?")) return;
+        var btn = this; btn.disabled = true;
+        fetch(API + "/dum-promo-forced-save", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)})
+          .then(function(r){ return r.json(); }).then(function(r){
+            btn.disabled = false;
+            if (!r.ok){ alert(r.message || "저장 실패"); return; }
+            form.classList.remove("on");
+            promoAfterFileChange("자체행사 지원 불가를 추가했습니다. 다시 계산 중입니다(10~30초)...");
+          }).catch(function(){ btn.disabled = false; alert("서버에 연결할 수 없습니다"); });
+      });
+      if (openForm) open(PROMO_FORCED_PREFILL);
+      PROMO_FORCED_PREFILL = null;
+    }).catch(function(){ box.innerHTML = ""; });
+}
+
+/* ── 권역 담당자 계정 (관리자만) ── */
+function showManagers(){
+  var body = document.getElementById("pickerBody");
+  document.getElementById("pickerTitle").textContent = "권역 담당자 계정";
+  document.getElementById("pickerBackBtn").classList.remove("hidden");
+  document.getElementById("pickerSearchWrap").classList.add("hidden");
+  body.innerHTML = "<div class='empty-msg'>불러오는 중...</div>";
+  fetch(API + "/dum-managers?token=" + encodeURIComponent(localStorage.getItem("dumToken")))
+    .then(function(r){ return r.json(); }).then(function(res){
+      if (!res.ok){ body.innerHTML = "<div class='empty-msg'>" + promoEsc(res.message) + "</div>"; return; }
+      var h = "<div class='pv-note'>담당자는 이 사이트 링크로 로그인해서 전체 현황을 보고, 자기 권역 취합양식을 올리고·지울 수 있습니다. "
+        + "(계정 관리·원본 동기화·K-System 수집·비번 재발급은 관리자만)</div>"
+        + "<div class='mg-form'><input id='mgId' placeholder='아이디 (예: 경상제주)'><input id='mgName' placeholder='이름 (예: 홍길동 과장)'>"
+        + "<button class='tool-btn primary' id='mgAdd'>＋ 담당자 추가</button></div>";
+      var ms = res.managers || [];
+      if (!ms.length) h += "<div class='empty-msg'>등록된 담당자가 없습니다</div>";
+      h += ms.map(function(m){
+        return "<div class='pv-file'><span class='nm'>" + promoEsc(m.name) + " <span class='pv-tag'>" + promoEsc(m.id) + "</span></span>"
+          + "<button data-rp='" + promoEsc(m.id) + "'>비번 재발급</button><button class='del' data-rm='" + promoEsc(m.id) + "'>삭제</button></div>";
+      }).join("");
+      body.innerHTML = h;
+      document.getElementById("mgAdd").addEventListener("click", function(){
+        var id = document.getElementById("mgId").value.trim(), nm = document.getElementById("mgName").value.trim();
+        if (!id){ alert("아이디를 입력해주세요"); return; }
+        fetch(API + "/dum-manager-add", {method:"POST", headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({token: localStorage.getItem("dumToken"), id: id, name: nm})})
+          .then(function(r){ return r.json(); }).then(function(res){
+            if (!res.ok){ alert(res.message || "추가 실패"); return; }
+            showManagers();
+            document.getElementById("rrName").textContent = res.name + "(" + res.id + ") 첫 비밀번호 — 담당자에게 전달해주세요";
+            document.getElementById("rrPw").textContent = res.newPw;
+            document.getElementById("pickerResetResult").classList.remove("hidden");
+          });
+      });
+      body.querySelectorAll("[data-rp]").forEach(function(b){ b.addEventListener("click", function(){ adminResetPw(b.getAttribute("data-rp")); }); });
+      body.querySelectorAll("[data-rm]").forEach(function(b){ b.addEventListener("click", function(){
+        var id = b.getAttribute("data-rm");
+        if (!confirm(id + " 담당자 계정을 삭제할까요? (올린 파일은 그대로 남습니다)")) return;
+        fetch(API + "/dum-manager-del", {method:"POST", headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({token: localStorage.getItem("dumToken"), id: id})})
+          .then(function(r){ return r.json(); }).then(function(res){ if (!res.ok) alert(res.message || "삭제 실패"); showManagers(); });
+      }); });
+    });
+}
+document.getElementById("managerBtn").addEventListener("click", showManagers);
+document.getElementById("reportBtn").addEventListener("click", function(){ window.open("report.html", "_blank"); });
+function applyRoleUi(){
+  var sup = isSuper();
+  ["syncBtn","managerBtn"].forEach(function(id){ var el = document.getElementById(id); if (el) el.style.display = sup ? "" : "none"; });
+  var t1 = document.getElementById("pickerHdrT1");
+  if (t1 && !sup){ var nm = localStorage.getItem("dumName") || "담당자";
+    t1.innerHTML = t1.innerHTML.replace("· 관리자", "· " + promoEsc(nm.length > 8 ? nm.slice(0,8) + "…" : nm)); }
+}
+
+(function init(){
+  var token = localStorage.getItem("dumToken");
+  if (!token){ showView("loginView"); return; }
+  ensureDayManifest(token);
+  if (location.hash === "#promo") PROMO_OPEN_ON_LOAD = true;   // 대리점: .../#promo 로 열면 자체행사 탭부터
+  if (isAdmin()) showPicker(token);
+  else loadData(token);
+})();
+</script>
+</body>
+</html>

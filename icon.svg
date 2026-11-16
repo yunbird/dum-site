@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#1e3a5f"/>
+  <!-- 막대 그래프 -->
+  <rect x="68"  y="320" width="88" height="140" rx="10" fill="#60a5fa"/>
+  <rect x="196" y="240" width="88" height="220" rx="10" fill="#34d399"/>
+  <rect x="324" y="160" width="88" height="300" rx="10" fill="#60a5fa"/>
+  <!-- 추세선 -->
+  <polyline points="112,300 240,220 368,140" fill="none" stroke="#fbbf24" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- NH 텍스트 -->
+  <text x="256" y="100" font-size="72" font-weight="900" text-anchor="middle"
+        fill="white" font-family="Arial,Helvetica,sans-serif" letter-spacing="-2">NH</text>
+</svg>

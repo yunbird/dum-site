@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="static.js"></script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>변상·품목 추적</title>
+<style>
+  :root{
+    --bg:#eef1f5; --paper:#fff; --ink:#16241c; --ink2:#334155; --muted:#64748b; --line:#dbe4ee; --line2:#eef2f7;
+    --sp:#e6f4ea; --spi:#15803d; --raw:#e8f0fb; --rawi:#2b5fa8; --comp:#fff1f0; --compi:#c62828; --head:#1e3a5f; --sub:#f3f6fa;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){ --bg:#0f172a; --paper:#1e293b; --ink:#e2e8f0; --ink2:#cbd5e1; --muted:#94a3b8; --line:#334155; --line2:#273449;
+      --sp:#163a26; --spi:#4ade80; --raw:#1b2c48; --rawi:#7fa3dc; --comp:#3d1d1d; --compi:#f07070; --head:#0b2544; --sub:#243247; }
+  }
+  :root[data-theme="dark"]{ --bg:#0f172a; --paper:#1e293b; --ink:#e2e8f0; --ink2:#cbd5e1; --muted:#94a3b8; --line:#334155; --line2:#273449;
+      --sp:#163a26; --spi:#4ade80; --raw:#1b2c48; --rawi:#7fa3dc; --comp:#3d1d1d; --compi:#f07070; --head:#0b2544; --sub:#243247; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:14px}
+  .top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:var(--head);color:#fff}
+  .top b{font-size:15px;margin-right:6px}
+  .top select,.top input,.top button{font-size:14px;padding:7px 10px;border-radius:8px;border:1px solid #ffffff55;background:#ffffff18;color:#fff}
+  .top input::placeholder{color:#ffffffaa}
+  .top select option{color:#16241c}
+  .top button{cursor:pointer}
+  .top .on{background:#fff;color:var(--head);font-weight:700}
+  .top a{color:#fff;opacity:.8;font-size:13px}
+  .sp{flex:1}
+  .wrap{max-width:1280px;margin:16px auto;padding:0 16px}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;overflow-x:auto}
+  h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;margin:0 0 10px}
+  .muted{color:var(--muted);font-size:12.5px}
+  .steps{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  .st{border:1px solid var(--line);border-radius:10px;padding:10px}
+  .st span{display:block;font-size:12px;color:var(--muted)}
+  .st b{display:block;font-size:17px;margin-top:3px;font-variant-numeric:tabular-nums}
+  .st i{display:block;font-style:normal;font-size:11.5px;color:var(--ink2);margin-top:4px;line-height:1.35}
+  .st.hot b{color:var(--compi)}
+  ol.why{margin:0;padding-left:20px;line-height:1.7}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+  th{position:sticky;top:0;background:var(--sub);color:var(--ink2);font-weight:700;text-align:right;padding:6px;border-bottom:1.5px solid var(--ink2);white-space:nowrap}
+  td{padding:5px 6px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap}
+  th.l,td.l{text-align:left} td.w{white-space:normal;min-width:180px}
+  tr.sp td{background:var(--sp)} tr.raw td{background:var(--raw)} tr.comp td{background:var(--comp)}
+  tr.tot td{font-weight:800;border-top:1.5px solid var(--ink2)}
+  .red{color:var(--compi);font-weight:700} .grn{color:var(--spi);font-weight:700} .blu{color:var(--rawi);font-weight:700}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);margin:0 0 8px}
+  .legend s{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle;text-decoration:none}
+  .msg{padding:40px;text-align:center;color:var(--muted)}
+  .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:13px}
+  .tabs button.on{background:var(--head);color:#fff;border-color:var(--head)}
+  .scroll{max-height:620px;overflow:auto}
+  @media (max-width:900px){ .steps{grid-template-columns:repeat(2,1fr)} .wrap{padding:0 10px} }
+</style>
+</head>
+<body>
+<div class="top">
+  <b>🔎 변상·품목 추적</b>
+  <button id="kComp" class="on">변상 내역</button>
+  <button id="kItem">품목 추적</button>
+  <select id="selYm"></select>
+  <select id="selMode"><option value="month">해당월</option><option value="event">행사리스트 기간</option></select>
+  <select id="selDealer"><option value="">대리점 불러오는 중...</option></select>
+  <input id="pcodes" placeholder="품목코드 (여러 개는 띄어쓰기)" style="min-width:260px;display:none">
+  <button id="go">보기</button>
+  <button id="xlsx">📥 엑셀</button>
+  <span class="sp"></span>
+  <a href="./#promo">← 자체행사 현황</a>
+</div>
+<div class="wrap" id="out"><div class="msg">대리점을 고르고 「보기」를 눌러주세요.</div></div>
+<script>
+var TOKEN = localStorage.getItem("dumToken"), ROLE = localStorage.getItem("dumRole");
+var KIND = "comp", LAST = null;
+var $ = function(id){ return document.getElementById(id); };
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];}); }
+function n(v,d){ if (v==null||v==="") return ""; return Number(v).toLocaleString("ko-KR",{maximumFractionDigits:d==null?0:d}); }
+function q3(v){ return n(v,3); }
+function pc(v){ return v==null ? "" : (v*100).toFixed(1)+"%"; }
+function qs(extra){
+  var u = "/dum-trace?token=" + encodeURIComponent(TOKEN) + "&ym=" + encodeURIComponent($("selYm").value) + "&mode=" + $("selMode").value;
+  return u + (extra||"");
+}
+function msg(t){ $("out").innerHTML = "<div class='card msg'>" + t + "</div>"; }
+function params(){
+  var p = new URLSearchParams(location.search);
+  return {ym:p.get("ym"), code:p.get("code"), kind:p.get("kind"), pcodes:p.get("pcodes"), mode:p.get("mode")};
+}
+function setKind(k){
+  KIND = k; $("kComp").className = k==="comp"?"on":""; $("kItem").className = k==="item"?"on":"";
+  $("pcodes").style.display = k==="item" ? "" : "none";
+}
+$("kComp").onclick = function(){ setKind("comp"); };
+$("kItem").onclick = function(){ setKind("item"); };
+
+function loadDealers(keep){
+  $("selDealer").innerHTML = "<option value=''>불러오는 중... (처음엔 30초쯤)</option>";
+  return fetch(qs("&kind=dealers")).then(function(r){ return r.json(); }).then(function(d){
+    if (!d.ok){ msg(esc(d.message||"자료가 없습니다")); $("selDealer").innerHTML = ""; return; }
+    $("selDealer").innerHTML = "<option value=''>대리점 선택</option>" + d.dealers.map(function(x){
+      return "<option value='" + esc(x.code) + "'>" + esc(x.name) + (x.pay>0 ? " · 변상 " + n(x.pay) : "") + "</option>"; }).join("");
+    if (keep) $("selDealer").value = keep;
+  });
+}
+function url(){
+  var c = $("selDealer").value;
+  if (!c){ alert("대리점을 골라주세요"); return null; }
+  var extra = "&kind=" + KIND + "&code=" + encodeURIComponent(c);
+  if (KIND === "item"){
+    var p = $("pcodes").value.trim();
+    if (!p){ alert("품목코드를 넣어주세요"); return null; }
+    extra += "&pcodes=" + encodeURIComponent(p);
+  }
+  return extra;
+}
+function go(){
+  var e = url(); if (!e) return;
+  msg("계산하는 중... (10~30초)");
+  var sp = new URLSearchParams({ym:$("selYm").value, mode:$("selMode").value, kind:KIND, code:$("selDealer").value});
+  if (KIND==="item") sp.set("pcodes", $("pcodes").value.trim());
+  history.replaceState(null, "", "?" + sp.toString());
+  fetch(qs(e)).then(function(r){ return r.json(); }).then(function(d){
+    if (!d.ok){ msg(esc(d.message||"실패")); return; }
+    LAST = d; (KIND==="comp" ? drawComp : drawItem)(d);
+  }).catch(function(){ msg("서버에 연결할 수 없습니다"); });
+}
+$("go").onclick = go;
+$("xlsx").onclick = function(){ var e = url(); if (e) location.href = qs(e + "&fmt=xlsx"); };
+$("selYm").onchange = $("selMode").onchange = function(){ loadDealers($("selDealer").value); };
+
+function table(head, rows, opt){
+  opt = opt || {};
+  var h = "<div class='scroll'><table><thead><tr>" + head.map(function(c){ return "<th class='" + (c[1]||"") + "'>" + esc(c[0]) + "</th>"; }).join("") + "</tr></thead><tbody>";
+  h += rows.join("") + "</tbody></table></div>";
+  return h;
+}
+function tabs(id, list){
+  var h = "<div class='tabs' id='" + id + "'>" + list.map(function(t,i){ return "<button data-i='" + i + "' class='" + (i?"":"on") + "'>" + esc(t[0]) + "</button>"; }).join("") + "</div>";
+  h += list.map(function(t,i){ return "<div class='tp' data-g='" + id + "' data-i='" + i + "' style='" + (i?"display:none":"") + "'>" + t[1] + "</div>"; }).join("");
+  return h;
+}
+function bindTabs(){
+  document.querySelectorAll(".tabs").forEach(function(tb){
+    tb.querySelectorAll("button").forEach(function(b){ b.onclick = function(){
+      tb.querySelectorAll("button").forEach(function(x){ x.className = x===b?"on":""; });
+      document.querySelectorAll(".tp[data-g='" + tb.id + "']").forEach(function(p){ p.style.display = p.dataset.i===b.dataset.i ? "" : "none"; });
+    }; });
+  });
+}
+
+function drawComp(d){
+  var p = d.period, h = "";
+  h += "<div class='card'><h1>" + esc(d.name) + " 변상 내역</h1><div class='muted'>" + esc(p.s) + " ~ " + esc(p.e) + " · 작성 " + esc(d.generatedAt) + " · 정산 엑셀과 같은 계산</div></div>";
+  h += "<div class='card'><h2>왜 변상인가요? — 단계별</h2><div class='steps'>" + d.steps.map(function(s){
+    return "<div class='st" + (s.hot?" hot":"") + "'><span>" + esc(s.label) + "</span><b>" + n(s.amt) + "원</b><i>" + esc(s.note) + "</i></div>"; }).join("") + "</div>";
+  h += "<ol class='why' style='margin-top:12px'>" + d.reasons.map(function(t){ return "<li>" + esc(t) + "</li>"; }).join("") + "</ol></div>";
+  var items = d.items.map(function(a){
+    return "<tr class='comp'><td class='l'>" + esc(a.pcode) + "</td><td class='l'>" + esc(a.pname) + "</td><td class='l'>" + esc(a.tax) + "</td><td>" + n(a.salesQty) + "</td><td>" + q3(a.qty) + "</td><td>" + n(a.amt) + "</td><td>" + n(a.logiP) + "</td><td class='red'>" + n(a.pay) + "</td><td>" + a.stores + "</td><td class='l'>" + esc(a.why) + "</td></tr>"; });
+  items.push("<tr class='tot'><td class='l' colspan='7'>합계 " + d.tot.items + "품목 · " + d.tot.lines + "줄</td><td class='red'>" + n(d.tot.pay) + "</td><td></td><td></td></tr>");
+  var lines = d.lines.map(function(r){
+    return "<tr class='comp'><td class='l'>" + esc(r.pname) + "</td><td class='l'>" + esc(r.store) + "</td><td>" + q3(r.origQty) + "</td><td>" + q3(r.qty) + "</td><td>" + pc(r.share) + "</td><td>" + n(r.amt) + "</td><td class='red'>" + n(r.pay) + "</td><td class='l'>" + esc(r.why) + "</td></tr>"; });
+  var left = d.left.map(function(r){
+    return "<tr><td class='l'>" + esc(r.pname) + "</td><td class='l'>" + esc(r.store) + "</td><td class='l'>" + esc(r.kind) + "</td><td>" + q3(r.qty) + "</td><td>" + n(r.amt) + "</td><td class='l'>" + esc(r.state) + "</td></tr>"; });
+  h += "<div class='card'>" + tabs("tc", [
+    ["변상 품목 (" + d.items.length + ")", d.items.length ? table([["물품코드","l"],["물품명","l"],["과세","l"],["대리점 매출수량"],["변상 덤수량"],["덤금액(재고단가)"],["물류적용 단가"],["변상금액"],["매장 수"],["변상 이유","l"]], items) : "<div class='msg'>변상 없음</div>"],
+    ["매장별 상세 (" + d.lines.length + ")", table([["물품명","l"],["매장","l"],["원래 덤수량"],["변상 덤수량"],["변상 비율"],["덤금액"],["변상금액"],["근거","l"]], lines)],
+    ["판매 0 미변상 (" + d.left.length + ")", d.left.length ? table([["물품명","l"],["매장","l"],["구분","l"],["덤수량"],["덤금액(재고단가)"],["상태","l"]], left) : "<div class='msg'>없음</div>"]
+  ]) + "</div>";
+  $("out").innerHTML = h; bindTabs();
+}
+
+function drawItem(d){
+  var p = d.period, h = "";
+  h += "<div class='card'><h1>" + esc(d.name) + " · 품목 추적</h1><div class='muted'>" + esc(p.s) + " ~ " + esc(p.e) + " · 매출 → 덤 → 자체행사(취합양식) 인정 → 3.8% 한도 → 변상 · 작성 " + esc(d.generatedAt) + "</div></div>";
+  var sum = d.summary.map(function(s){
+    return "<tr><td class='l'>" + esc(s.pcode) + "</td><td class='l'>" + esc(s.pname) + "</td><td>" + n(s.sq) + "</td><td>" + n(s.sa) + "</td><td>" + s.sStores + "</td><td>" + n(s.bq) + "</td><td>" + n(s.ba) + "</td><td>" + s.bStores + "</td><td>" + n(s.b1) + " / " + n(s.b2) + "</td><td class='grn'>" + q3(s.sp) + "</td><td class='grn'>" + n(s.spA) + "</td><td class='blu'>" + q3(s.raw) + "</td><td class='blu'>" + n(s.rawA) + "</td><td class='red'>" + q3(s.cq) + "</td><td class='red'>" + n(s.cp) + "</td></tr>"; });
+  h += "<div class='card'><h2>한눈에</h2>" + table([["물품코드","l"],["물품명","l"],["매출수량"],["매출금액"],["매출 매장"],["덤수량"],["덤금액"],["덤 매장"],["덤 1차/2차"],["자체행사 인정수량"],["인정금액"],["한도로 간 수량"],["금액"],["변상 수량"],["변상금액"]], sum) + "</div>";
+  var forms = d.forms.map(function(f){
+    var zero = f.actual>0 && f.appr<=0;
+    return "<tr" + (f.appr>0?" class='sp'":"") + "><td class='l'>" + esc(f.pname) + "</td><td class='l'>" + esc(f.period) + "</td><td class='l'>" + esc(f.store) + "</td><td class='l'>" + esc(f.intensity) + "</td><td class='l'>" + esc(f.bigo) + "</td><td>" + n(f.salesQty) + "</td><td class='l'>" + esc(f.basis) + "</td><td>" + (f.allow==null?"":n(f.allow)) + "</td><td>" + n(f.actual) + "</td><td class='" + (zero?"red":"grn") + "'>" + q3(f.appr) + "</td><td>" + n(f.apprAmt) + "</td><td>" + (f.shift?n(f.shift):"") + "</td><td class='l muted'>" + esc(f.where) + "</td></tr>"; });
+  var stores = d.stores.map(function(x){
+    return "<tr class='" + x.kind + "'><td class='l'>" + esc(x.pname) + "</td><td class='l'>" + esc(x.store) + "</td><td>" + n(x.sq) + "</td><td>" + n(x.sa) + "</td><td>" + n(x.bq) + "</td><td>" + n(x.b1) + " / " + n(x.b2) + "</td><td>" + n(x.ba) + "</td><td>" + pc(x.rate) + "</td><td class='l w'>" + esc(x.promo) + "</td><td>" + q3(x.sp) + "</td><td>" + q3(x.raw) + "</td><td>" + (x.cq?q3(x.cq):"") + "</td><td>" + (x.cp?n(x.cp):"") + "</td><td class='l w'>" + esc(x.why) + "</td></tr>"; });
+  var sales = d.sales.map(function(r){ return "<tr><td class='l'>" + r.date + "</td><td class='l'>" + r.rd + "</td><td class='l'>" + esc(r.pname) + "</td><td class='l'>" + esc(r.store) + "</td><td>" + n(r.qty) + "</td><td>" + n(r.amt) + "</td></tr>"; });
+  var dums = d.dums.map(function(r){ return "<tr><td class='l'>" + r.date + "</td><td class='l'>" + r.rd + "</td><td class='l'>" + esc(r.pname) + "</td><td class='l'>" + esc(r.store) + "</td><td>" + n(r.qty) + "</td><td>" + n(r.amt) + "</td><td class='l'>" + r.tax + "</td></tr>"; });
+  h += "<div class='card'>" + tabs("ti", [
+    ["매장별 한눈에 (" + d.stores.length + ")", "<div class='legend'><span><s style='background:var(--sp)'></s>자체행사 인정</span><span><s style='background:var(--raw)'></s>3.8% 한도로</span><span><s style='background:var(--comp)'></s>변상</span></div>" +
+      table([["물품명","l"],["매장","l"],["매출수량"],["매출금액"],["덤수량"],["덤 1차/2차"],["덤금액"],["덤÷매출"],["취합양식 행사","l"],["자체행사 인정"],["한도로"],["변상 수량"],["변상금액"],["한 줄 설명","l"]], stores)],
+    ["취합양식 줄 (" + d.forms.length + ")", table([["물품명","l"],["차수","l"],["매장(양식)","l"],["강도","l"],["비고","l"],["대상 매출"],["인정 기준","l"],["인정 가능"],["실제 덤"],["인정수량"],["인정금액"],["한도로 옮김"],["양식 위치","l"]], forms)],
+    ["매출 일자별 (" + d.sales.length + ")", table([["일자","l"],["차수","l"],["물품명","l"],["매장","l"],["매출수량"],["매출금액"]], sales)],
+    ["덤 일자별 (" + d.dums.length + ")", table([["일자","l"],["차수","l"],["물품명","l"],["매장","l"],["덤수량"],["덤금액(재고단가)"],["과세","l"]], dums)]
+  ]) + "</div>";
+  $("out").innerHTML = h; bindTabs();
+}
+
+if (!TOKEN || !(ROLE === "admin" || ROLE === "manager")){
+  msg("관리자·권역 담당자 로그인이 필요합니다. <a href='./'>덤등록현황</a>에서 로그인한 뒤 다시 열어주세요.");
+} else {
+  var P = params();
+  if (P.kind === "item") setKind("item");
+  if (P.pcodes) $("pcodes").value = P.pcodes;
+  if (P.mode) $("selMode").value = P.mode;
+  fetch("/dum-promo-months?token=" + encodeURIComponent(TOKEN)).then(function(r){ return r.json(); }).then(function(m){
+    if (!m.ok){ msg("로그인이 만료되었습니다. <a href='./'>다시 로그인</a>해주세요."); return; }
+    $("selYm").innerHTML = (m.months||[]).map(function(y){ return "<option value='" + y + "'>" + y.replace("-", "년 ") + "월</option>"; }).join("");
+    if (P.ym) $("selYm").value = P.ym; else if ((m.months||[])[1]) $("selYm").value = m.months[1];
+    loadDealers(P.code).then(function(){ if (P.code && $("selDealer").value) go(); });
+  });
+}
+</script>
+</body>
+</html>
