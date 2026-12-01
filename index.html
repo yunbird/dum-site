@@ -1788,6 +1788,7 @@ function wfStrip(o){
   var st = function(cls, lab, val, sub){ return "<div class='st " + cls + "'><span>" + lab + "</span><b>" + val + "</b>" + (sub ? "<i>" + sub + "</i>" : "") + "</div>"; };
   return "<div class='wf'>"
     + st("", "① 전체 덤", fmtWon(o.dumAmt), "매출 " + fmtWon(o.salesAmt) + " · 사용률 " + wfPct(o.dumRate))
+    + (o.ctrlAmt ? "<span class='op'>−</span>" + st("bad", "💸 덤사용 통제 품목", fmtWon(o.ctrlAmt), "한도 없이 바로 변상 " + fmtWon(o.ctrlComp || 0)) : "")
     + "<span class='op'>−</span>" + st("ok", "② 공통 행사 인정", fmtWon(o.commonAppr || 0), "전체 대리점 공통 (먼저 인정)")
     + "<span class='op'>−</span>" + st("ok", "③ 자체행사 인정", fmtWon(o.promoAppr), o.shiftAmt ? "↘ 남는 한도로 " + fmtWon(o.shiftAmt) + " 옮김 (한도 먼저, 신상품 포함)" : "취합양식·직접추가 강도 이내 + 수기")
     + "<span class='op'>=</span>" + st("", "한도 적용 대상", fmtWon(o.pool), "매출 대비 " + wfPct(o.poolRate))
@@ -1800,7 +1801,7 @@ function wfStrip(o){
 }
 function wfTotals(s){
   return {dumAmt: s.wf_dumAmt, salesAmt: s.wf_salesAmt, blockedAmt: s.wf_blockedAmt || 0, shiftAmt: s.wf_shiftAmt || 0, zeroAmt: s.wf_zeroAmt || 0, zeroOver: s.wf_zeroOver || 0,
-    commonAppr: s.wf_commonAppr || 0, promoAppr: s.wf_promoAppr, pool: s.wf_pool, limit: s.wf_limit,
+    ctrlAmt: s.wf_ctrlAmt || 0, ctrlComp: s.wf_ctrlComp || 0, commonAppr: s.wf_commonAppr || 0, promoAppr: s.wf_promoAppr, pool: s.wf_pool, limit: s.wf_limit,
     remainLimit: s.wf_remainLimit, overFinal: s.wf_overFinal, compensation: s.wf_compensation,
     dumRate: s.wf_salesAmt ? s.wf_dumAmt / s.wf_salesAmt : null, poolRate: s.wf_salesAmt ? s.wf_pool / s.wf_salesAmt : null,
     taxRatio: s.wf_compensation && s.wf_overFinal ? ((s.wf_compensation / s.wf_overFinal) - 1.05) / (1.155 - 1.05) : 0};
@@ -1811,7 +1812,7 @@ var PROMO_RG_ORDER = ["수도권","강원권","충청권","전라권","경상권
 var PROMO_RG_MERGE = {"전남권":"전라권","전북권":"전라권","경북권":"경상권","경남권":"경상권"};
 function promoRg(o){ return PROMO_RG_MERGE[o.region] || o.region || "기타"; }
 function promoRgSum(list){
-  var k = ["salesAmt","dumAmt","blockedAmt","shiftAmt","zeroAmt","zeroOver","commonAppr","promoAppr","pool","limit","limUsed","overFinal","remainLimit","compensation","promoDumAmt","excessAmt"];
+  var k = ["salesAmt","dumAmt","blockedAmt","ctrlAmt","ctrlComp","shiftAmt","zeroAmt","zeroOver","commonAppr","promoAppr","pool","limit","limUsed","overFinal","remainLimit","compensation","promoDumAmt","excessAmt"];
   var t = {n: list.length, overN: 0, over: 0, ok: 0, unused: 0, targets: 0, taxW: 0};
   k.forEach(function(x){ t[x] = 0; });
   list.forEach(function(o){
@@ -2355,14 +2356,15 @@ function promoRenderForced(openForm){
       var h = "<div class='pv-forced'><h4>🚫 " + fmon + " 자체행사 지원 불가 <span class='pv-tag'>" + rules.length + "건</span>"
         + "<button class='tool-btn primary' id='pfxAdd'>＋ 지원 불가 추가</button>"
         + "<button class='tool-btn' id='pfxCopy' title='지난달 지원 불가를 이 달로 그대로 가져옵니다 (기간은 한 달 뒤로)'>🔄 전월 내용 동기화</button></h4>"
-        + "<div class='pv-note'>지정한 품목을 지정한 기간(며칠~며칠)에 올린 덤은 자체행사로 인정하지 않습니다 (신상품 공통행사는 그대로, ‘신상품도 제외’를 체크하면 공통행사로도 인정 안 함). 그 덤은 3.8% 한도 안에서 먼저 처리되고, 한도를 넘는 만큼만 변상. 대리점을 비우면 전체 대리점. <b>월마다 따로</b> 등록합니다 — 위에서 월을 바꾸면 그 달 것만 보이고 그 달 계산에만 들어갑니다.</div>";
+        + "<div class='pv-note'>지정한 품목을 지정한 기간(며칠~며칠)에 올린 덤은 자체행사로 인정하지 않습니다 (신상품 공통행사는 그대로, ‘신상품도 제외’를 체크하면 공통행사로도 인정 안 함). 그 덤은 3.8% 한도 안에서 먼저 처리되고, 한도를 넘는 만큼만 변상. <b style='color:#b91c1c'>💸 덤물량 변상</b>을 켜면 덤사용 통제 품목으로 보고 한도에 넣지 않고 그 덤 전부 변상. 대리점을 비우면 전체 대리점. <b>월마다 따로</b> 등록합니다 — 위에서 월을 바꾸면 그 달 것만 보이고 그 달 계산에만 들어갑니다.</div>";
       if (!rules.length) h += "<div class='pv-note'>" + fmon + "에 등록된 자체행사 지원 불가가 없습니다. (등록하면 그 기간 덤은 자체행사로 인정하지 않고 3.8% 한도 안에서 처리)</div>";
       rules.slice().reverse().forEach(function(r){
         var mine = isSuper() || r.by === me, st = stat[r.id];
         var qtxt = function(i){ return (i.qty === null || i.qty === undefined) ? "기간 덤 전부" : promoFmtQ(i.qty) + "개까지"; };
         h += "<div class='pv-ev' data-fxid='" + promoEsc(r.id) + "'><span class='nm'>" + promoEsc(r.dealerName || "전체 대리점") + "</span> <span class='pv-tag'>" + md(r.from) + " ~ " + md(r.to) + "</span>"
           + (r.copiedFrom ? " <span class='pv-tag'>전월 동기화</span>" : "")
-          + " <span class='pv-tag' style='" + (r.noCommon ? "background:#fee2e2;color:#b91c1c" : "") + "'>" + (r.noCommon ? "신상품도 제외 → 3.8%만" : "신상품은 인정") + "</span>"
+          + (r.toComp ? " <span class='pv-tag' style='background:#b91c1c;color:#fff'>덤사용 통제 → 덤물량 전부 변상</span>" : " <span class='pv-tag' style='" + (r.noCommon ? "background:#fee2e2;color:#b91c1c" : "") + "'>" + (r.noCommon ? "신상품도 제외 → 3.8%만" : "신상품은 인정") + "</span>")
+          + (mine ? " <button class='tool-btn" + (r.toComp ? " primary" : "") + "' data-fxcomp='" + promoEsc(r.id) + "' title='켜면 이 품목 덤은 3.8% 한도에 넣지 않고 전부 변상으로 뺍니다'>" + (r.toComp ? "💸 덤물량 변상 ON (끄기)" : "💸 덤물량 변상으로 빼기") + "</button>" : "")
           + (mine ? "<button class='del' data-fxdel='" + promoEsc(r.id) + "'>삭제</button>" : "")
           + "<div class='it'>" + (mine
               ? "<div class='fxd'>기간 <input type='date' class='fxf' value='" + promoEsc(r.from) + "'> ~ <input type='date' class='fxt' value='" + promoEsc(r.to) + "'></div>"
@@ -2400,6 +2402,7 @@ function promoRenderForced(openForm){
         + "<div class='row'><input class='q' id='pfxQ' placeholder='품목명·품번 검색해서 클릭하면 추가 (여러 개 가능)'></div>"
         + "<div class='res' id='pfxRes'></div><div class='pv-chips' id='pfxChips'></div>"
         + "<div class='row'><label style='display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700'><input type='checkbox' id='pfxNoCommon' style='width:18px;height:18px'> 신상품(공통 행사) 인정도 안 함 → 3.8% 한도에서만 사용</label></div>"
+        + "<div class='row'><label style='display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;color:#b91c1c'><input type='checkbox' id='pfxToComp' style='width:18px;height:18px'> 💸 덤사용 통제 품목 → 3.8% 한도에 넣지 않고 덤물량 전부 변상</label></div>"
         + "<div class='row'><input id='pfxNote' placeholder='메모 (예: 17일~24일 행사 제외분)' style='flex:1 1 240px' maxlength='100'>"
         + "<button class='tool-btn primary' id='pfxSave'>저장</button><button class='tool-btn' id='pfxCancel'>닫기</button></div></div></div>";
       box.innerHTML = h;
@@ -2432,6 +2435,7 @@ function promoRenderForced(openForm){
         chips = pre && pre.items ? pre.items.slice() : [];
         document.getElementById("pfxDealer").value = pre && pre.dealerCode ? pre.dealerCode : "";
         document.getElementById("pfxNoCommon").checked = false;
+        document.getElementById("pfxToComp").checked = false;
         q.value = ""; resBox.innerHTML = ""; drawChips(); form.classList.add("on");
         setTimeout(function(){ form.scrollIntoView({behavior: "smooth", block: "center"}); }, 50);
       };
@@ -2477,6 +2481,16 @@ function promoRenderForced(openForm){
           promoAfterFileChange("수정했습니다. 다시 계산 중입니다(10~30초)...");
         });
       };
+      box.querySelectorAll("[data-fxcomp]").forEach(function(b){ b.addEventListener("click", function(){
+        var id = b.getAttribute("data-fxcomp"), r0 = rules.filter(function(x){ return x.id === id; })[0]; if (!r0) return;
+        var on = !r0.toComp;
+        if (!confirm(on ? "덤사용 통제 품목으로 바꿀까요?\n이 품목 덤은 3.8% 한도에 넣지 않고 덤물량 전부 변상으로 뺍니다 (10~30초 다시 계산)" : "덤물량 변상을 끌까요?\n다시 3.8% 한도 안에서 먼저 처리합니다 (10~30초 다시 계산)")) return;
+        b.disabled = true;
+        post("/dum-promo-forced-update", {id: id, items: r0.items, from: r0.from, to: r0.to, noCommon: !!r0.noCommon, toComp: on}, function(r){
+          if (!r.ok){ b.disabled = false; alert(r.message || "저장 실패"); return; }
+          promoAfterFileChange(on ? "덤물량 변상으로 바꿨습니다. 다시 계산 중입니다(10~30초)..." : "덤물량 변상을 껐습니다. 다시 계산 중입니다(10~30초)...");
+        });
+      }); });
       box.querySelectorAll("[data-fxsave]").forEach(function(b){ b.addEventListener("click", function(){ saveCard(b.getAttribute("data-fxsave"), false); }); });
       box.querySelectorAll("[data-fxid]").forEach(function(card){
         var id = card.getAttribute("data-fxid"), tm = null;
@@ -2497,12 +2511,12 @@ function promoRenderForced(openForm){
       document.getElementById("pfxSave").addEventListener("click", function(){
         var sel = document.getElementById("pfxDealer");
         var body = {token: localStorage.getItem("dumToken"), dealerCode: sel.value, dealerName: sel.value ? sel.options[sel.selectedIndex].text : "",
-          items: chips, from: document.getElementById("pfxFrom").value, to: document.getElementById("pfxTo").value, note: document.getElementById("pfxNote").value, month: fym, noCommon: document.getElementById("pfxNoCommon").checked};
+          items: chips, from: document.getElementById("pfxFrom").value, to: document.getElementById("pfxTo").value, note: document.getElementById("pfxNote").value, month: fym, noCommon: document.getElementById("pfxNoCommon").checked, toComp: document.getElementById("pfxToComp").checked};
         if (!chips.length){ alert("품목을 하나 이상 골라주세요"); return; }
         if (chips.some(function(c){ return c.qty !== null && c.qty !== undefined && !(c.qty >= 0); })){ alert("수량을 확인해주세요"); return; }
         if (!body.from || !body.to || body.from > body.to){ alert("기간을 확인해주세요"); return; }
         if ((body.from.slice(0, 7) !== fym || body.to.slice(0, 7) !== fym) && !confirm("⚠ 지금 " + fmon + " 칸에 등록하는데 기간(" + body.from + " ~ " + body.to + ")에 다른 달이 들어 있습니다.\n" + fmon + " 계산에만 들어가니, 다른 달에 넣으려면 위에서 월을 바꾼 뒤 등록하세요.\n그래도 " + fmon + "에 등록할까요?")) return;
-        if (!confirm("[" + fmon + "] " + (body.dealerName || "전체 대리점") + " · " + chips.length + "품목 · " + body.from + " ~ " + body.to + "\n이 기간 덤은 자체행사로 인정하지 않고" + (body.noCommon ? " 신상품(공통 행사)으로도 인정하지 않고" : "") + " 3.8% 한도 안에서 처리할까요?")) return;
+        if (!confirm("[" + fmon + "] " + (body.dealerName || "전체 대리점") + " · " + chips.length + "품목 · " + body.from + " ~ " + body.to + "\n이 기간 덤은 자체행사로 인정하지 않고" + (body.toComp ? " 3.8% 한도에도 넣지 않고 덤물량 전부 변상으로 처리할까요?" : (body.noCommon ? " 신상품(공통 행사)으로도 인정하지 않고" : "") + " 3.8% 한도 안에서 처리할까요?"))) return;
         var btn = this; btn.disabled = true;
         fetch(API + "/dum-promo-forced-save", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)})
           .then(function(r){ return r.json(); }).then(function(r){
