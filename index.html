@@ -1795,7 +1795,9 @@ function wfStrip(o){
     + "<span class='op'>=</span>" + st("", "한도 적용 대상", fmtWon(o.pool), "매출 대비 " + wfPct(o.poolRate))
     + "<span class='op'>−</span>" + st("lim", "④ 자유한도 3.8%", fmtWon(o.limit), (o.remainLimit > 0 ? "남은 한도 " + fmtWon(o.remainLimit) : "한도 모두 사용"))
     + "<span class='op'>=</span>" + st(o.overFinal > 0 ? "bad" : "ok", "⑤ 최종 초과", o.overFinal > 0 ? fmtWon(o.overFinal) : "없음", o.overFinal > 0 ? "한도 넘은 금액" : "한도 이내")
-    + "<span class='op'>→</span>" + st(o.compensation > 0 ? "bad" : "ok", "변상청구액", o.compensation > 0 ? fmtWon(o.compensation) : "0",
+    + "<span class='op'>→</span>" + st((o.compensation > 0 ? "bad" : "ok") + (o.compensation > 0 ? "' style='cursor:pointer' data-compx='" + promoEsc(o.code || "") + "' title='누르면 변상 품목·수량·금액을 봅니다" : ""),
+        "변상청구액" + (o.compensation > 0 ? " 🔍" : ""), o.compensation > 0 ? fmtWon(o.compensation) : "0",
+        (o.compensation > 0 ? "<u>눌러서 품목 보기</u> · " : "") +
         (o.zeroAmt ? "판매 0 덤 " + fmtWon(o.zeroAmt) + (o.zeroOver ? " 중 " + fmtWon(o.zeroOver) + " 먼저 변상 · " : " (한도 안) · ") : "") +
         ("과세 " + Math.round((o.taxRatio||0)*100) + "% ×1.10×1.05 · 면세 ×1.05"))
     + "</div>";
@@ -1806,6 +1808,61 @@ document.addEventListener("click", function(e){
   var c = e.target && e.target.closest && e.target.closest("[data-ctrl]");
   if (c) promoCtrlPopup(c.getAttribute("data-ctrl"));
 });
+/* 변상청구액 칸 → 대리점별 변상 품목·수량·금액 팝업 (2026-12-01, 정산 엑셀과 같은 계산) */
+document.addEventListener("click", function(e){
+  var c = e.target && e.target.closest && e.target.closest("[data-compx]");
+  if (c) promoCompPopup(c.getAttribute("data-compx"));
+});
+function promoCompPopup(code){
+  var ym = PROMO.ym || PROMO_FILE_YM;
+  var ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+  ov.innerHTML = "<div class='cpbox' style='background:var(--card,#fff);border-radius:12px;max-width:1000px;width:100%;max-height:88vh;overflow:auto;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.3)'><div class='pv-note'>변상 품목을 계산하는 중... (처음엔 10~30초)</div></div>";
+  ov.addEventListener("click", function(e){ if (e.target === ov || (e.target.hasAttribute && e.target.hasAttribute("data-x"))) ov.remove(); });
+  document.body.appendChild(ov);
+  var box = ov.querySelector(".cpbox");
+  fetch(API + "/dum-trace?token=" + encodeURIComponent(localStorage.getItem("dumToken")) + "&ym=" + encodeURIComponent(ym) + "&mode=month&kind=comp&code=__ALL__")
+    .then(function(r){ return r.json(); }).then(function(d){
+      if (!d.ok){ box.innerHTML = "<div class='pv-note'>" + promoEsc(d.message || "자료가 없습니다") + "</div><button class='tool-btn' data-x>닫기</button>"; return; }
+      var rgOf = function(r){ return PROMO_RG_MERGE[r.region] || r.region || "기타"; };
+      var keep = function(r){ return code ? r.code === code : (!PROMO_RG || rgOf(r) === PROMO_RG); };
+      var D = d.dealers.filter(keep), I = d.items.filter(keep), L = d.lines.filter(keep);
+      var lab = code ? (D[0] ? D[0].dealer : "") : (PROMO_RG || "전체");
+      var tA = 0, tP = 0, tQ = 0, h = "";
+      D.forEach(function(x){
+        var its = I.filter(function(a){ return a.code === x.code; });
+        tA += x.amt; tP += x.pay;
+        h += "<tr class='dl' style='background:var(--soft,#f3f6fa)'><td colspan='3'><b>" + promoEsc(x.dealer) + "</b> <small>" + promoEsc(rgOf(x)) + " · " + its.length + "품목 · 매장 " + x.stores + "곳"
+          + (x.over ? " · 한도 초과 " + fmtWon(x.over) : "") + (x.ctrlPay ? " · 통제품목 " + fmtWon(x.ctrlPay) : "") + "</small></td><td><b>" + promoFmtQ(x.qty) + "</b></td><td><b>" + fmtWon(x.amt) + "</b></td><td><b style='color:#b91c1c'>" + fmtWon(x.pay) + "</b></td><td></td><td></td></tr>"
+          + its.map(function(a){ tQ += a.qty; return "<tr><td style='padding-left:18px'>" + promoEsc(a.pname) + "</td><td><small>" + promoEsc(a.pcode) + "</small></td><td>" + promoEsc(a.tax) + "</td><td>" + promoFmtQ(a.qty) + "개</td><td>" + fmtWon(a.amt) + "</td><td style='color:#b91c1c'>" + fmtWon(a.pay) + "</td><td>" + a.stores + "</td><td style='white-space:normal;min-width:150px;text-align:left'><small>" + promoEsc(a.why) + "</small></td></tr>"; }).join("");
+      });
+      box.innerHTML = "<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap'><h3 style='margin:0'>💰 변상청구 품목 — " + promoEsc(lab) + " (" + promoEsc(ym) + ")</h3>"
+        + "<span><button class='tool-btn primary' data-cpx>📥 엑셀 다운로드</button> <a class='tool-btn' style='text-decoration:none' href='/trace?ym=" + encodeURIComponent(ym) + "&mode=month&kind=comp&code=" + encodeURIComponent(code || "__ALL__") + "' target='_blank'>매장별 자세히 ↗</a> <button class='tool-btn' data-x>닫기</button></span></div>"
+        + "<div class='pv-note'>물량지원 정산 엑셀과 같은 계산 (" + promoEsc(d.period.s) + " ~ " + promoEsc(d.period.e) + "). 덤금액 = 재고단가, 변상금액 = 과세 ROUND(×1.1) → ROUND(×1.05), 면세 ×1.05. 위 칸의 변상청구액은 대리점 평균 과세 비율로 계산해 몇 원~0.5% 차이 날 수 있어요. "
+        + "이유: 덤사용 통제 품목(한도 없이 전부) → 매장 판매 0 → 대리점 판매 0 → 한도 초과 비율 나눔.</div>"
+        + (D.length ? "<div class='pv-wrap'><table class='pv-tbl' style='width:100%'><tr><th>대리점 / 품목</th><th>품번</th><th>과세</th><th>변상 덤수량</th><th>덤금액(재고단가)</th><th>변상금액</th><th>매장 수</th><th>변상 이유</th></tr>" + h
+          + "<tr class='tot'><td colspan='3'>합계 (" + D.length + "곳 · " + I.length + "품목)</td><td>" + promoFmtQ(tQ) + "</td><td>" + fmtWon(tA) + "</td><td>" + fmtWon(tP) + "</td><td></td><td></td></tr></table></div>"
+          : "<div class='pv-note'>변상이 없습니다.</div>");
+      box.querySelector("[data-cpx]").addEventListener("click", function(){
+        if (typeof XLSX === "undefined"){ alert("엑셀 모듈을 불러오지 못했습니다"); return; }
+        var a1 = [[ym + " 변상청구 품목 — " + lab], ["물량지원 정산 엑셀과 같은 계산 · 덤금액 = 재고단가 · 변상금액 = 과세 ROUND(×1.1)→ROUND(×1.05) / 면세 ×1.05"], [],
+                  ["권역", "대리점", "품번", "품목명", "과세", "변상 덤수량", "덤금액(재고단가)", "변상금액", "매장 수", "변상 이유"]];
+        I.forEach(function(a){ a1.push([rgOf(a), a.dealer, a.pcode, a.pname, a.tax, a.qty, a.amt, a.pay, a.stores, a.why]); });
+        a1.push(["", "합계 (" + D.length + "곳)", "", "", "", Math.round(tQ * 1000) / 1000, tA, tP, "", ""]);
+        var a2 = [["권역", "대리점", "품번", "품목명", "과세", "매장코드", "매장", "원래 덤수량", "변상 덤수량", "변상 비율", "덤금액(재고단가)", "물류적용 단가", "변상금액", "변상 이유", "근거(자세히)"]];
+        L.forEach(function(r){ a2.push([rgOf(r), r.dealer, r.pcode, r.pname, r.tax, r.scode, r.store, r.origQty, r.qty, Math.round(r.share * 1000) / 10 + "%", r.amt, r.logiP, r.pay, r.why, r.whyLong]); });
+        var a3 = [["권역", "대리점", "매출액", "전체 덤", "기본물량지원", "한도 3.8%", "초과", "통제품목 덤", "통제품목 변상", "품목 수", "매장 수", "변상 덤금액", "최종 변상"]];
+        D.forEach(function(x){ a3.push([rgOf(x), x.dealer, x.sales, x.dum, x.raw, x.limit, x.over, x.ctrl, x.ctrlPay, x.items, x.stores, x.amt, x.pay]); });
+        a3.push(["", "합계 (" + D.length + "곳)", "", "", "", "", "", "", "", "", "", tA, tP]);
+        var wb = XLSX.utils.book_new(), s1 = XLSX.utils.aoa_to_sheet(a1), s2 = XLSX.utils.aoa_to_sheet(a2), s3 = XLSX.utils.aoa_to_sheet(a3);
+        s1["!cols"] = [{wch:8},{wch:16},{wch:15},{wch:34},{wch:6},{wch:10},{wch:14},{wch:13},{wch:8},{wch:24}];
+        s2["!cols"] = [{wch:8},{wch:16},{wch:15},{wch:32},{wch:6},{wch:12},{wch:28},{wch:10},{wch:10},{wch:8},{wch:13},{wch:11},{wch:12},{wch:18},{wch:40}];
+        s3["!cols"] = [{wch:8},{wch:16},{wch:14},{wch:13},{wch:14},{wch:13},{wch:12},{wch:12},{wch:13},{wch:8},{wch:8},{wch:13},{wch:13}];
+        XLSX.utils.book_append_sheet(wb, s1, "변상 품목"); XLSX.utils.book_append_sheet(wb, s2, "매장별"); XLSX.utils.book_append_sheet(wb, s3, "대리점 요약");
+        XLSX.writeFile(wb, "변상청구품목_" + ym + "_" + lab + ".xlsx");
+      });
+    }).catch(function(){ box.innerHTML = "<div class='pv-note'>서버에 연결할 수 없습니다</div><button class='tool-btn' data-x>닫기</button>"; });
+}
 function promoCtrlPopup(code){
   var list;
   if (code) list = [PROMO_CTRL_ONE[code] || ((PROMO.admin && PROMO.admin.dealers) || []).filter(function(o){ return o.code === code; })[0]].filter(Boolean);
