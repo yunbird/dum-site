@@ -2363,11 +2363,13 @@ function promoRenderForced(openForm){
         var qtxt = function(i){ return (i.qty === null || i.qty === undefined) ? "기간 덤 전부" : promoFmtQ(i.qty) + "개까지"; };
         h += "<div class='pv-ev' data-fxid='" + promoEsc(r.id) + "'><span class='nm'>" + promoEsc(r.dealerName || "전체 대리점") + "</span> <span class='pv-tag'>" + md(r.from) + " ~ " + md(r.to) + "</span>"
           + (r.copiedFrom ? " <span class='pv-tag'>전월 동기화</span>" : "")
-          + (r.toComp ? " <span class='pv-tag' style='background:#b91c1c;color:#fff'>덤사용 통제 → 덤물량 전부 변상</span>" : " <span class='pv-tag' style='" + (r.noCommon ? "background:#fee2e2;color:#b91c1c" : "") + "'>" + (r.noCommon ? "신상품도 제외 → 3.8%만" : "신상품은 인정") + "</span>")
+          + (r.toComp ? " <span class='pv-tag' style='background:#b91c1c;color:#fff'>덤사용 통제 → 덤물량 변상" + (r.compFrom || r.compTo ? " " + md(r.compFrom || r.from) + " ~ " + md(r.compTo || r.to) : " (기간 전체)") + "</span>" : " <span class='pv-tag' style='" + (r.noCommon ? "background:#fee2e2;color:#b91c1c" : "") + "'>" + (r.noCommon ? "신상품도 제외 → 3.8%만" : "신상품은 인정") + "</span>")
           + (mine ? " <button class='tool-btn" + (r.toComp ? " primary" : "") + "' data-fxcomp='" + promoEsc(r.id) + "' title='켜면 이 품목 덤은 3.8% 한도에 넣지 않고 전부 변상으로 뺍니다'>" + (r.toComp ? "💸 덤물량 변상 ON (끄기)" : "💸 덤물량 변상으로 빼기") + "</button>" : "")
           + (mine ? "<button class='del' data-fxdel='" + promoEsc(r.id) + "'>삭제</button>" : "")
           + "<div class='it'>" + (mine
               ? "<div class='fxd'>기간 <input type='date' class='fxf' value='" + promoEsc(r.from) + "'> ~ <input type='date' class='fxt' value='" + promoEsc(r.to) + "'></div>"
+                + (r.toComp ? "<div class='fxd' style='color:#b91c1c;font-weight:700'>💸 변상 기간 <input type='date' class='fxcf' value='" + promoEsc(r.compFrom || "") + "'> ~ <input type='date' class='fxct' value='" + promoEsc(r.compTo || "") + "'>"
+                  + " <small style='font-weight:400'>(비우면 위 기간 전체 · 이 날짜 덤만 바로 변상, 나머지 날짜는 3.8% 한도)</small></div>" : "")
                 + "<label class='fxd' style='cursor:pointer'><input type='checkbox' class='fxnc'" + (r.noCommon ? " checked" : "") + "> 신상품(공통 행사) 인정도 안 함 → 3.8% 한도에서만 사용</label>"
                 + r.items.map(function(i, k){ return "<div class='fxi'><span>" + promoEsc(i.pname || i.pcode) + "</span>지원 불가 <input type='number' class='fxq' data-k='" + k + "' min='0' step='1' placeholder='전부' value='"
                   + (i.qty === null || i.qty === undefined ? "" : i.qty) + "'>개</div>"; }).join("")
@@ -2403,6 +2405,8 @@ function promoRenderForced(openForm){
         + "<div class='res' id='pfxRes'></div><div class='pv-chips' id='pfxChips'></div>"
         + "<div class='row'><label style='display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700'><input type='checkbox' id='pfxNoCommon' style='width:18px;height:18px'> 신상품(공통 행사) 인정도 안 함 → 3.8% 한도에서만 사용</label></div>"
         + "<div class='row'><label style='display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;color:#b91c1c'><input type='checkbox' id='pfxToComp' style='width:18px;height:18px'> 💸 덤사용 통제 품목 → 3.8% 한도에 넣지 않고 덤물량 전부 변상</label></div>"
+        + "<div class='row' id='pfxCompRow' style='display:none;color:#b91c1c;font-weight:700'>변상 기간 <input type='date' id='pfxCompFrom'><span class='pv-sep'>~</span><input type='date' id='pfxCompTo'>"
+        + "<small style='font-weight:400;color:var(--muted)'>비우면 위 기간 전체 · 다르게 잡아야 하면 날짜를 넣으세요 (그 날짜 덤만 바로 변상)</small></div>"
         + "<div class='row'><input id='pfxNote' placeholder='메모 (예: 17일~24일 행사 제외분)' style='flex:1 1 240px' maxlength='100'>"
         + "<button class='tool-btn primary' id='pfxSave'>저장</button><button class='tool-btn' id='pfxCancel'>닫기</button></div></div></div>";
       box.innerHTML = h;
@@ -2436,10 +2440,13 @@ function promoRenderForced(openForm){
         document.getElementById("pfxDealer").value = pre && pre.dealerCode ? pre.dealerCode : "";
         document.getElementById("pfxNoCommon").checked = false;
         document.getElementById("pfxToComp").checked = false;
+        document.getElementById("pfxCompFrom").value = ""; document.getElementById("pfxCompTo").value = "";
+        document.getElementById("pfxCompRow").style.display = "none";
         q.value = ""; resBox.innerHTML = ""; drawChips(); form.classList.add("on");
         setTimeout(function(){ form.scrollIntoView({behavior: "smooth", block: "center"}); }, 50);
       };
       document.getElementById("pfxAdd").addEventListener("click", function(){ open(null); });
+      document.getElementById("pfxToComp").addEventListener("change", function(){ document.getElementById("pfxCompRow").style.display = this.checked ? "" : "none"; });
       var post = function(url, body, done){
         body.token = localStorage.getItem("dumToken");
         fetch(API + url, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)})
@@ -2474,7 +2481,10 @@ function promoRenderForced(openForm){
         if (bad){ if (auto){ st.textContent = "⚠ 수량을 확인해주세요 (저장 안 됨)"; } else alert("수량을 확인해주세요"); return; }
         if (!f || !t || f > t){ if (auto){ st.textContent = "⚠ 기간을 확인해주세요 (저장 안 됨)"; } else alert("기간을 확인해주세요"); return; }
         if (b) b.disabled = true; st.textContent = "저장 중...";
-        post("/dum-promo-forced-update", {id: id, items: items, from: f, to: t, noCommon: card.querySelector(".fxnc").checked}, function(r){
+        var body = {id: id, items: items, from: f, to: t, noCommon: card.querySelector(".fxnc").checked}, cfE = card.querySelector(".fxcf"), ctE = card.querySelector(".fxct");
+        if (cfE){ body.compFrom = cfE.value; body.compTo = ctE.value;
+          if (body.compFrom && body.compTo && body.compFrom > body.compTo){ if (auto){ st.textContent = "⚠ 변상 기간을 확인해주세요 (저장 안 됨)"; } else alert("변상 기간을 확인해주세요"); return; } }
+        post("/dum-promo-forced-update", body, function(r){
           if (b) b.disabled = false;
           if (!r.ok){ st.textContent = "⚠ 저장 실패"; alert(r.message || "저장 실패"); return; }
           st.textContent = "✔ 저장됨 · 다시 계산 중...";
@@ -2486,7 +2496,7 @@ function promoRenderForced(openForm){
         var on = !r0.toComp;
         if (!confirm(on ? "덤사용 통제 품목으로 바꿀까요?\n이 품목 덤은 3.8% 한도에 넣지 않고 덤물량 전부 변상으로 뺍니다 (10~30초 다시 계산)" : "덤물량 변상을 끌까요?\n다시 3.8% 한도 안에서 먼저 처리합니다 (10~30초 다시 계산)")) return;
         b.disabled = true;
-        post("/dum-promo-forced-update", {id: id, items: r0.items, from: r0.from, to: r0.to, noCommon: !!r0.noCommon, toComp: on}, function(r){
+        post("/dum-promo-forced-update", {id: id, items: r0.items, from: r0.from, to: r0.to, noCommon: !!r0.noCommon, toComp: on, compFrom: r0.compFrom || "", compTo: r0.compTo || ""}, function(r){
           if (!r.ok){ b.disabled = false; alert(r.message || "저장 실패"); return; }
           promoAfterFileChange(on ? "덤물량 변상으로 바꿨습니다. 다시 계산 중입니다(10~30초)..." : "덤물량 변상을 껐습니다. 다시 계산 중입니다(10~30초)...");
         });
@@ -2494,7 +2504,7 @@ function promoRenderForced(openForm){
       box.querySelectorAll("[data-fxsave]").forEach(function(b){ b.addEventListener("click", function(){ saveCard(b.getAttribute("data-fxsave"), false); }); });
       box.querySelectorAll("[data-fxid]").forEach(function(card){
         var id = card.getAttribute("data-fxid"), tm = null;
-        card.querySelectorAll(".fxf,.fxt,.fxnc,.fxq").forEach(function(x){ x.addEventListener("change", function(){
+        card.querySelectorAll(".fxf,.fxt,.fxnc,.fxq,.fxcf,.fxct").forEach(function(x){ x.addEventListener("change", function(){
           var st = card.querySelector(".fxst"); if (st) st.textContent = "바뀐 내용 저장 대기...";
           clearTimeout(tm); tm = setTimeout(function(){ saveCard(id, true); }, 800); }); });
       });
@@ -2512,6 +2522,8 @@ function promoRenderForced(openForm){
         var sel = document.getElementById("pfxDealer");
         var body = {token: localStorage.getItem("dumToken"), dealerCode: sel.value, dealerName: sel.value ? sel.options[sel.selectedIndex].text : "",
           items: chips, from: document.getElementById("pfxFrom").value, to: document.getElementById("pfxTo").value, note: document.getElementById("pfxNote").value, month: fym, noCommon: document.getElementById("pfxNoCommon").checked, toComp: document.getElementById("pfxToComp").checked};
+        if (body.toComp){ body.compFrom = document.getElementById("pfxCompFrom").value; body.compTo = document.getElementById("pfxCompTo").value;
+          if (body.compFrom && body.compTo && body.compFrom > body.compTo){ alert("변상 기간을 확인해주세요"); return; } }
         if (!chips.length){ alert("품목을 하나 이상 골라주세요"); return; }
         if (chips.some(function(c){ return c.qty !== null && c.qty !== undefined && !(c.qty >= 0); })){ alert("수량을 확인해주세요"); return; }
         if (!body.from || !body.to || body.from > body.to){ alert("기간을 확인해주세요"); return; }
