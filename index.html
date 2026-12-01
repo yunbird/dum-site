@@ -1821,13 +1821,27 @@ function promoCtrlPopup(code){
   var ov = document.createElement("div");
   ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
   ov.innerHTML = "<div style='background:var(--card,#fff);border-radius:12px;max-width:820px;width:100%;max-height:85vh;overflow:auto;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.3)'>"
-    + "<div style='display:flex;justify-content:space-between;align-items:center;gap:8px'><h3 style='margin:0'>💸 덤사용 통제 품목 — " + promoEsc(code ? (list[0] ? list[0].name : "") : (PROMO_RG || "전체")) + "</h3><button class='tool-btn' data-x>닫기</button></div>"
+    + "<div style='display:flex;justify-content:space-between;align-items:center;gap:8px'><h3 style='margin:0'>💸 덤사용 통제 품목 — " + promoEsc(code ? (list[0] ? list[0].name : "") : (PROMO_RG || "전체")) + "</h3><span><button class='tool-btn primary' data-cxl>📥 엑셀 다운로드</button> <button class='tool-btn' data-x>닫기</button></span></div>"
     + "<div class='pv-note'>지원 불가 + 💸 덤물량 변상이 켜진 품목. 3.8% 한도에 넣지 않고 덤 전부 변상 (덤 = 재고단가, 변상 = 과세 ×1.1×1.05 · 면세 ×1.05)</div>"
     + (list.length ? "<table class='pv-tbl' style='width:100%'><tr><th>대리점 / 품목</th><th>품번</th><th>덤 수량</th><th>덤 금액</th><th>변상액</th></tr>" + h
       + "<tr class='tot'><td colspan='3'>합계 (" + list.length + "곳)</td><td>" + fmtWon(tA) + "</td><td>" + fmtWon(tC) + "</td></tr></table>"
       : "<div class='pv-note'>해당 대리점이 없습니다.</div>")
     + "</div>";
   ov.addEventListener("click", function(e){ if (e.target === ov || e.target.hasAttribute("data-x")) ov.remove(); });
+  ov.querySelector("[data-cxl]").addEventListener("click", function(){
+    if (typeof XLSX === "undefined"){ alert("엑셀 모듈을 불러오지 못했습니다"); return; }
+    var ym = PROMO.ym || "", lab = code ? (list[0] ? list[0].name : code) : (PROMO_RG || "전체");
+    var aoa = [[ym + " 덤사용 통제 품목 — " + lab], ["지원 불가 + 덤물량 변상 품목 · 3.8% 한도 밖 전부 변상 · 덤 = 재고단가 · 변상 = 과세 ×1.1×1.05 / 면세 ×1.05"], [],
+               ["권역", "대리점", "품번", "품목명", "과세", "덤 수량", "덤 금액", "변상액"]];
+    list.forEach(function(o){ (o.ctrlItems || []).forEach(function(i){
+      aoa.push([promoRg(o), o.name, i.pcode, i.pname || "", i.tax ? "과세" : "면세", Math.round(i.qty * 1000) / 1000, Math.round(i.amt), Math.round(i.comp)]); }); });
+    aoa.push([], ["대리점별 합계"], ["권역", "대리점", "품목 수", "", "", "", "통제 덤 금액", "바로 변상액"]);
+    list.forEach(function(o){ aoa.push([promoRg(o), o.name, (o.ctrlItems || []).length, "", "", "", Math.round(o.ctrlAmt), Math.round(o.ctrlComp || 0)]); });
+    aoa.push(["", "합계 (" + list.length + "곳)", "", "", "", "", Math.round(tA), Math.round(tC)]);
+    var ws = XLSX.utils.aoa_to_sheet(aoa); ws["!cols"] = [{wch:8},{wch:16},{wch:15},{wch:34},{wch:6},{wch:9},{wch:13},{wch:13}];
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "통제 품목");
+    XLSX.writeFile(wb, "덤사용통제품목_" + ym + "_" + lab + ".xlsx");
+  });
   document.body.appendChild(ov);
 }
 function wfTotals(s){
@@ -2396,6 +2410,8 @@ function promoRenderForced(openForm){
           + (r.copiedFrom ? " <span class='pv-tag'>전월 동기화</span>" : "")
           + (r.toComp ? " <span class='pv-tag' style='background:#b91c1c;color:#fff'>덤사용 통제 → 덤물량 변상" + (r.compFrom || r.compTo ? " " + md(r.compFrom || r.from) + " ~ " + md(r.compTo || r.to) : " (기간 전체)") + "</span>" : " <span class='pv-tag' style='" + (r.noCommon ? "background:#fee2e2;color:#b91c1c" : "") + "'>" + (r.noCommon ? "신상품도 제외 → 3.8%만" : "신상품은 인정") + "</span>")
           + (mine ? " <button class='tool-btn" + (r.toComp ? " primary" : "") + "' data-fxcomp='" + promoEsc(r.id) + "' title='켜면 이 품목 덤은 3.8% 한도에 넣지 않고 전부 변상으로 뺍니다'>" + (r.toComp ? "💸 덤물량 변상 ON (끄기)" : "💸 덤물량 변상으로 빼기") + "</button>" : "")
+          + (mine && r.toComp ? " <button class='tool-btn" + (r.sampleOk ? " primary" : "") + "' data-fxsmp='" + promoEsc(r.id) + "' title='켜면 덤구분이 시식·증정품인 덤은 바로 변상하지 않고 3.8% 한도에 넣습니다'>" + (r.sampleOk ? "🍽 시식·증정품 → 3.8% ON (끄기)" : "🍽 시식·증정품은 3.8%로") + "</button>" : "")
+          + (!mine && r.toComp && r.sampleOk ? " <span class='pv-tag'>시식·증정품은 3.8%</span>" : "")
           + (mine ? "<button class='del' data-fxdel='" + promoEsc(r.id) + "'>삭제</button>" : "")
           + "<div class='it'>" + (mine
               ? "<div class='fxd'>기간 <input type='date' class='fxf' value='" + promoEsc(r.from) + "'> ~ <input type='date' class='fxt' value='" + promoEsc(r.to) + "'></div>"
@@ -2437,7 +2453,8 @@ function promoRenderForced(openForm){
         + "<div class='row'><label style='display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700'><input type='checkbox' id='pfxNoCommon' style='width:18px;height:18px'> 신상품(공통 행사) 인정도 안 함 → 3.8% 한도에서만 사용</label></div>"
         + "<div class='row'><label style='display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;color:#b91c1c'><input type='checkbox' id='pfxToComp' style='width:18px;height:18px'> 💸 덤사용 통제 품목 → 3.8% 한도에 넣지 않고 덤물량 전부 변상</label></div>"
         + "<div class='row' id='pfxCompRow' style='display:none;color:#b91c1c;font-weight:700'>변상 기간 <input type='date' id='pfxCompFrom'><span class='pv-sep'>~</span><input type='date' id='pfxCompTo'>"
-        + "<small style='font-weight:400;color:var(--muted)'>비우면 위 기간 전체 · 다르게 잡아야 하면 날짜를 넣으세요 (그 날짜 덤만 바로 변상)</small></div>"
+        + "<small style='font-weight:400;color:var(--muted)'>비우면 위 기간 전체 · 다르게 잡아야 하면 날짜를 넣으세요 (그 날짜 덤만 바로 변상)</small>"
+        + "<label style='display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text)'><input type='checkbox' id='pfxSampleOk' style='width:18px;height:18px'> 🍽 시식·증정품은 바로 변상하지 않고 3.8% 한도로</label></div>"
         + "<div class='row'><input id='pfxNote' placeholder='메모 (예: 17일~24일 행사 제외분)' style='flex:1 1 240px' maxlength='100'>"
         + "<button class='tool-btn primary' id='pfxSave'>저장</button><button class='tool-btn' id='pfxCancel'>닫기</button></div></div></div>";
       box.innerHTML = h;
@@ -2471,7 +2488,7 @@ function promoRenderForced(openForm){
         document.getElementById("pfxDealer").value = pre && pre.dealerCode ? pre.dealerCode : "";
         document.getElementById("pfxNoCommon").checked = false;
         document.getElementById("pfxToComp").checked = false;
-        document.getElementById("pfxCompFrom").value = ""; document.getElementById("pfxCompTo").value = "";
+        document.getElementById("pfxCompFrom").value = ""; document.getElementById("pfxCompTo").value = ""; document.getElementById("pfxSampleOk").checked = false;
         document.getElementById("pfxCompRow").style.display = "none";
         q.value = ""; resBox.innerHTML = ""; drawChips(); form.classList.add("on");
         setTimeout(function(){ form.scrollIntoView({behavior: "smooth", block: "center"}); }, 50);
@@ -2527,9 +2544,19 @@ function promoRenderForced(openForm){
         var on = !r0.toComp;
         if (!confirm(on ? "덤사용 통제 품목으로 바꿀까요?\n이 품목 덤은 3.8% 한도에 넣지 않고 덤물량 전부 변상으로 뺍니다 (10~30초 다시 계산)" : "덤물량 변상을 끌까요?\n다시 3.8% 한도 안에서 먼저 처리합니다 (10~30초 다시 계산)")) return;
         b.disabled = true;
-        post("/dum-promo-forced-update", {id: id, items: r0.items, from: r0.from, to: r0.to, noCommon: !!r0.noCommon, toComp: on, compFrom: r0.compFrom || "", compTo: r0.compTo || ""}, function(r){
+        post("/dum-promo-forced-update", {id: id, items: r0.items, from: r0.from, to: r0.to, noCommon: !!r0.noCommon, toComp: on, sampleOk: !!r0.sampleOk, compFrom: r0.compFrom || "", compTo: r0.compTo || ""}, function(r){
           if (!r.ok){ b.disabled = false; alert(r.message || "저장 실패"); return; }
           promoAfterFileChange(on ? "덤물량 변상으로 바꿨습니다. 다시 계산 중입니다(10~30초)..." : "덤물량 변상을 껐습니다. 다시 계산 중입니다(10~30초)...");
+        });
+      }); });
+      box.querySelectorAll("[data-fxsmp]").forEach(function(b){ b.addEventListener("click", function(){
+        var id = b.getAttribute("data-fxsmp"), r0 = rules.filter(function(x){ return x.id === id; })[0]; if (!r0) return;
+        var on = !r0.sampleOk;
+        if (!confirm(on ? "이 통제 품목 중 덤구분이 시식·증정품인 덤은 바로 변상하지 않고 3.8% 한도에 넣을까요? (10~30초 다시 계산)" : "시식·증정품도 다시 바로 변상으로 뺄까요? (10~30초 다시 계산)")) return;
+        b.disabled = true;
+        post("/dum-promo-forced-update", {id: id, items: r0.items, from: r0.from, to: r0.to, noCommon: !!r0.noCommon, sampleOk: on}, function(r){
+          if (!r.ok){ b.disabled = false; alert(r.message || "저장 실패"); return; }
+          promoAfterFileChange(on ? "시식·증정품은 3.8% 한도로 넣습니다. 다시 계산 중입니다(10~30초)..." : "시식·증정품도 바로 변상으로 뺍니다. 다시 계산 중입니다(10~30초)...");
         });
       }); });
       box.querySelectorAll("[data-fxsave]").forEach(function(b){ b.addEventListener("click", function(){ saveCard(b.getAttribute("data-fxsave"), false); }); });
@@ -2553,7 +2580,7 @@ function promoRenderForced(openForm){
         var sel = document.getElementById("pfxDealer");
         var body = {token: localStorage.getItem("dumToken"), dealerCode: sel.value, dealerName: sel.value ? sel.options[sel.selectedIndex].text : "",
           items: chips, from: document.getElementById("pfxFrom").value, to: document.getElementById("pfxTo").value, note: document.getElementById("pfxNote").value, month: fym, noCommon: document.getElementById("pfxNoCommon").checked, toComp: document.getElementById("pfxToComp").checked};
-        if (body.toComp){ body.compFrom = document.getElementById("pfxCompFrom").value; body.compTo = document.getElementById("pfxCompTo").value;
+        if (body.toComp){ body.compFrom = document.getElementById("pfxCompFrom").value; body.compTo = document.getElementById("pfxCompTo").value; body.sampleOk = document.getElementById("pfxSampleOk").checked;
           if (body.compFrom && body.compTo && body.compFrom > body.compTo){ alert("변상 기간을 확인해주세요"); return; } }
         if (!chips.length){ alert("품목을 하나 이상 골라주세요"); return; }
         if (chips.some(function(c){ return c.qty !== null && c.qty !== undefined && !(c.qty >= 0); })){ alert("수량을 확인해주세요"); return; }
