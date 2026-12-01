@@ -99,7 +99,8 @@ function loadDealers(keep){
   $("selDealer").innerHTML = "<option value=''>불러오는 중... (처음엔 30초쯤)</option>";
   return fetch(qs("&kind=dealers")).then(function(r){ return r.json(); }).then(function(d){
     if (!d.ok){ msg(esc(d.message||"자료가 없습니다")); $("selDealer").innerHTML = ""; return; }
-    $("selDealer").innerHTML = "<option value=''>대리점 선택</option>" + d.dealers.map(function(x){
+    var tp = d.dealers.reduce(function(s, x){ return s + (x.pay || 0); }, 0), np = d.dealers.filter(function(x){ return x.pay > 0; }).length;
+    $("selDealer").innerHTML = "<option value=''>대리점 선택</option><option value='__ALL__'>★ 전체 대리점 변상 한 번에 (" + np + "곳 · " + n(tp) + ")</option>" + d.dealers.map(function(x){
       return "<option value='" + esc(x.code) + "'>" + esc(x.name) + (x.pay>0 ? " · 변상 " + n(x.pay) : "") + "</option>"; }).join("");
     if (keep) $("selDealer").value = keep;
   });
@@ -107,6 +108,7 @@ function loadDealers(keep){
 function url(){
   var c = $("selDealer").value;
   if (!c){ alert("대리점을 골라주세요"); return null; }
+  if (c === "__ALL__" && KIND === "item"){ alert("품목 추적은 대리점 하나를 골라주세요 (전체 대리점은 「변상 내역」에서 볼 수 있어요)"); return null; }
   var extra = "&kind=" + KIND + "&code=" + encodeURIComponent(c);
   if (KIND === "item"){
     var p = $("pcodes").value.trim();
@@ -150,7 +152,52 @@ function bindTabs(){
   });
 }
 
+/* 전 대리점 변상 한 번에 (2026-12-01) — 권역·검색 거르기, 엑셀은 위 📥 엑셀 */
+var ALLF = {rg: "", q: ""};
+function drawAll(d){
+  var p = d.period, t = d.tot;
+  var regs = []; d.dealers.forEach(function(x){ if (regs.indexOf(x.region) < 0) regs.push(x.region); });
+  var h = "<div class='card'><h1>전체 대리점 변상 내역</h1><div class='muted'>" + esc(p.s) + " ~ " + esc(p.e) + " · 작성 " + esc(d.generatedAt) + " · 물량지원 정산 엑셀과 같은 계산 · 📥 엑셀 = 시트 3장(대리점 요약 / 대리점·품목 / 대리점·품목·매장)</div>"
+    + "<div class='steps' style='margin-top:10px'>"
+    + "<div class='st'><span>변상 대리점</span><b>" + t.dealers + "곳</b></div>"
+    + "<div class='st'><span>변상 품목 (대리점×품목)</span><b>" + n(t.items) + "</b></div>"
+    + "<div class='st'><span>변상 줄 (매장별)</span><b>" + n(t.lines) + "</b></div>"
+    + "<div class='st'><span>변상 덤금액 (재고단가)</span><b>" + n(t.amt) + "원</b></div>"
+    + "<div class='st hot'><span>그중 덤사용 통제 품목</span><b>" + n(t.ctrlPay) + "원</b></div>"
+    + "<div class='st hot'><span>최종 변상 합계</span><b>" + n(t.pay) + "원</b></div></div>"
+    + "<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:12px'><select id='afRg' style='padding:6px 10px;border-radius:8px;border:1px solid var(--line)'><option value=''>전체 권역</option>"
+    + regs.sort().map(function(r){ return "<option" + (ALLF.rg === r ? " selected" : "") + ">" + esc(r) + "</option>"; }).join("") + "</select>"
+    + "<input id='afQ' value='" + esc(ALLF.q) + "' placeholder='🔍 대리점·품목명·품번·매장으로 거르기' style='flex:1 1 260px;padding:6px 10px;border-radius:8px;border:1px solid var(--line)'></div></div>"
+    + "<div class='card' id='afBody'></div>";
+  $("out").innerHTML = h;
+  var redraw = function(){
+    var q = ALLF.q.trim().toLowerCase();
+    var ok = function(r, keys){ if (ALLF.rg && r.region !== ALLF.rg) return false; if (!q) return true;
+      return keys.some(function(k){ return String(r[k] || "").toLowerCase().indexOf(q) >= 0; }); };
+    var D = d.dealers.filter(function(r){ return ok(r, ["dealer"]); });
+    var I = d.items.filter(function(r){ return ok(r, ["dealer","pname","pcode"]); });
+    var L = d.lines.filter(function(r){ return ok(r, ["dealer","pname","pcode","store"]); });
+    var sum = function(a, k){ return a.reduce(function(s, x){ return s + (x[k] || 0); }, 0); };
+    var dr = D.map(function(x){ return "<tr class='comp'><td class='l'>" + esc(x.region) + "</td><td class='l'><a href='#' data-dc='" + esc(x.code) + "'>" + esc(x.dealer) + "</a></td><td>" + n(x.sales) + "</td><td>" + n(x.dum) + "</td><td>" + n(x.raw) + "</td><td>" + n(x.limit) + "</td><td class='red'>" + n(x.over) + "</td><td>" + n(x.ctrl) + "</td><td class='red'>" + n(x.ctrlPay) + "</td><td>" + x.items + "</td><td>" + x.stores + "</td><td>" + n(x.amt) + "</td><td class='red'>" + n(x.pay) + "</td></tr>"; });
+    dr.push("<tr class='tot'><td class='l' colspan='2'>합계 " + D.length + "곳</td><td>" + n(sum(D,"sales")) + "</td><td>" + n(sum(D,"dum")) + "</td><td>" + n(sum(D,"raw")) + "</td><td>" + n(sum(D,"limit")) + "</td><td class='red'>" + n(sum(D,"over")) + "</td><td>" + n(sum(D,"ctrl")) + "</td><td class='red'>" + n(sum(D,"ctrlPay")) + "</td><td></td><td></td><td>" + n(sum(D,"amt")) + "</td><td class='red'>" + n(sum(D,"pay")) + "</td></tr>");
+    var ir = I.map(function(a){ return "<tr class='comp'><td class='l'>" + esc(a.dealer) + "</td><td class='l'>" + esc(a.pcode) + "</td><td class='l'>" + esc(a.pname) + "</td><td class='l'>" + esc(a.tax) + "</td><td>" + n(a.salesQty) + "</td><td>" + q3(a.qty) + "</td><td>" + n(a.amt) + "</td><td class='red'>" + n(a.pay) + "</td><td>" + a.stores + "</td><td class='l'>" + esc(a.why) + "</td></tr>"; });
+    ir.push("<tr class='tot'><td class='l' colspan='6'>합계 " + I.length + "품목</td><td>" + n(sum(I,"amt")) + "</td><td class='red'>" + n(sum(I,"pay")) + "</td><td></td><td></td></tr>");
+    var lr = L.slice(0, 3000).map(function(r){ return "<tr class='comp'><td class='l'>" + esc(r.dealer) + "</td><td class='l'>" + esc(r.pname) + "</td><td class='l'>" + esc(r.store) + "</td><td>" + q3(r.origQty) + "</td><td>" + q3(r.qty) + "</td><td>" + pc(r.share) + "</td><td>" + n(r.amt) + "</td><td>" + n(r.logiP) + "</td><td class='red'>" + n(r.pay) + "</td><td class='l'>" + esc(r.why) + "</td></tr>"; });
+    lr.push("<tr class='tot'><td class='l' colspan='6'>합계 " + L.length + "줄" + (L.length > 3000 ? " (화면엔 3,000줄까지 · 전체는 엑셀)" : "") + "</td><td>" + n(sum(L,"amt")) + "</td><td></td><td class='red'>" + n(sum(L,"pay")) + "</td><td></td></tr>");
+    $("afBody").innerHTML = tabs("ta", [
+      ["대리점 요약 (" + D.length + ")", table([["권역","l"],["대리점","l"],["매출액"],["전체 덤"],["기본물량지원"],["한도 3.8%"],["초과"],["통제품목 덤"],["통제품목 변상"],["품목 수"],["매장 수"],["변상 덤금액"],["최종 변상"]], dr)],
+      ["대리점·품목 (" + I.length + ")", table([["대리점","l"],["물품코드","l"],["물품명","l"],["과세","l"],["대리점 매출수량"],["변상 덤수량"],["덤금액(재고단가)"],["변상금액"],["매장 수"],["변상 이유","l"]], ir)],
+      ["대리점·품목·매장 (" + L.length + ")", table([["대리점","l"],["물품명","l"],["매장","l"],["원래 덤수량"],["변상 덤수량"],["변상 비율"],["덤금액"],["물류적용 단가"],["변상금액"],["변상 이유","l"]], lr)]
+    ]);
+    bindTabs();
+    $("afBody").querySelectorAll("[data-dc]").forEach(function(a){ a.onclick = function(e){ e.preventDefault(); $("selDealer").value = a.getAttribute("data-dc"); go(); }; });
+  };
+  $("afRg").onchange = function(){ ALLF.rg = this.value; redraw(); };
+  var tm = null; $("afQ").oninput = function(){ var v = this.value; clearTimeout(tm); tm = setTimeout(function(){ ALLF.q = v; redraw(); }, 250); };
+  redraw();
+}
 function drawComp(d){
+  if (d.all) return drawAll(d);
   var p = d.period, h = "";
   h += "<div class='card'><h1>" + esc(d.name) + " 변상 내역</h1><div class='muted'>" + esc(p.s) + " ~ " + esc(p.e) + " · 작성 " + esc(d.generatedAt) + " · 정산 엑셀과 같은 계산</div></div>";
   h += "<div class='card'><h2>왜 변상인가요? — 단계별</h2><div class='steps'>" + d.steps.map(function(s){
