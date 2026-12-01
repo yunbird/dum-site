@@ -1788,7 +1788,8 @@ function wfStrip(o){
   var st = function(cls, lab, val, sub){ return "<div class='st " + cls + "'><span>" + lab + "</span><b>" + val + "</b>" + (sub ? "<i>" + sub + "</i>" : "") + "</div>"; };
   return "<div class='wf'>"
     + st("", "① 전체 덤", fmtWon(o.dumAmt), "매출 " + fmtWon(o.salesAmt) + " · 사용률 " + wfPct(o.dumRate))
-    + (o.ctrlAmt ? "<span class='op'>−</span>" + st("bad", "💸 덤사용 통제 품목", fmtWon(o.ctrlAmt), "한도 없이 바로 변상 " + fmtWon(o.ctrlComp || 0)) : "")
+    + (o.ctrlAmt ? "<span class='op'>−</span>" + (function(){ if (o.code) PROMO_CTRL_ONE[o.code] = o;
+        return st("bad' style='cursor:pointer' data-ctrl='" + promoEsc(o.code || "") + "' title='누르면 대리점별 품목을 봅니다","💸 덤사용 통제 품목 🔍", fmtWon(o.ctrlAmt), "한도 없이 바로 변상 " + fmtWon(o.ctrlComp || 0) + " · <u>눌러서 품목 보기</u>"); })() : "")
     + "<span class='op'>−</span>" + st("ok", "② 공통 행사 인정", fmtWon(o.commonAppr || 0), "전체 대리점 공통 (먼저 인정)")
     + "<span class='op'>−</span>" + st("ok", "③ 자체행사 인정", fmtWon(o.promoAppr), o.shiftAmt ? "↘ 남는 한도로 " + fmtWon(o.shiftAmt) + " 옮김 (한도 먼저, 신상품 포함)" : "취합양식·직접추가 강도 이내 + 수기")
     + "<span class='op'>=</span>" + st("", "한도 적용 대상", fmtWon(o.pool), "매출 대비 " + wfPct(o.poolRate))
@@ -1798,6 +1799,36 @@ function wfStrip(o){
         (o.zeroAmt ? "판매 0 덤 " + fmtWon(o.zeroAmt) + (o.zeroOver ? " 중 " + fmtWon(o.zeroOver) + " 먼저 변상 · " : " (한도 안) · ") : "") +
         ("과세 " + Math.round((o.taxRatio||0)*100) + "% ×1.10×1.05 · 면세 ×1.05"))
     + "</div>";
+}
+/* 💸 덤사용 통제 품목 칸 → 대리점별 품목 팝업 (2026-12-01) */
+var PROMO_CTRL_ONE = {};
+document.addEventListener("click", function(e){
+  var c = e.target && e.target.closest && e.target.closest("[data-ctrl]");
+  if (c) promoCtrlPopup(c.getAttribute("data-ctrl"));
+});
+function promoCtrlPopup(code){
+  var list;
+  if (code) list = [PROMO_CTRL_ONE[code] || ((PROMO.admin && PROMO.admin.dealers) || []).filter(function(o){ return o.code === code; })[0]].filter(Boolean);
+  else list = ((PROMO.admin && PROMO.admin.dealers) || []).filter(function(o){ return !PROMO_RG || promoRg(o) === PROMO_RG; });
+  list = list.filter(function(o){ return (o.ctrlAmt || 0) > 0; }).sort(function(a, b){ return b.ctrlAmt - a.ctrlAmt; });
+  var tA = 0, tC = 0, h = "";
+  list.forEach(function(o){
+    var its = o.ctrlItems || [];
+    tA += o.ctrlAmt || 0; tC += o.ctrlComp || 0;
+    h += "<tr class='dl'><td colspan='2'><b>" + promoEsc(o.name) + "</b> <small>" + promoEsc(promoRg(o)) + " · " + its.length + "품목</small></td><td></td><td><b>" + fmtWon(o.ctrlAmt) + "</b></td><td><b style='color:#b91c1c'>" + fmtWon(o.ctrlComp || 0) + "</b></td></tr>"
+      + its.map(function(i){ return "<tr><td style='padding-left:18px'>" + promoEsc(i.pname || "") + "</td><td><small>" + promoEsc(i.pcode) + " · " + (i.tax ? "과세" : "면세") + "</small></td><td>" + promoFmtQ(i.qty) + "개</td><td>" + fmtWon(i.amt) + "</td><td>" + fmtWon(i.comp) + "</td></tr>"; }).join("");
+  });
+  var ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+  ov.innerHTML = "<div style='background:var(--card,#fff);border-radius:12px;max-width:820px;width:100%;max-height:85vh;overflow:auto;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.3)'>"
+    + "<div style='display:flex;justify-content:space-between;align-items:center;gap:8px'><h3 style='margin:0'>💸 덤사용 통제 품목 — " + promoEsc(code ? (list[0] ? list[0].name : "") : (PROMO_RG || "전체")) + "</h3><button class='tool-btn' data-x>닫기</button></div>"
+    + "<div class='pv-note'>지원 불가 + 💸 덤물량 변상이 켜진 품목. 3.8% 한도에 넣지 않고 덤 전부 변상 (덤 = 재고단가, 변상 = 과세 ×1.1×1.05 · 면세 ×1.05)</div>"
+    + (list.length ? "<table class='pv-tbl' style='width:100%'><tr><th>대리점 / 품목</th><th>품번</th><th>덤 수량</th><th>덤 금액</th><th>변상액</th></tr>" + h
+      + "<tr class='tot'><td colspan='3'>합계 (" + list.length + "곳)</td><td>" + fmtWon(tA) + "</td><td>" + fmtWon(tC) + "</td></tr></table>"
+      : "<div class='pv-note'>해당 대리점이 없습니다.</div>")
+    + "</div>";
+  ov.addEventListener("click", function(e){ if (e.target === ov || e.target.hasAttribute("data-x")) ov.remove(); });
+  document.body.appendChild(ov);
 }
 function wfTotals(s){
   return {dumAmt: s.wf_dumAmt, salesAmt: s.wf_salesAmt, blockedAmt: s.wf_blockedAmt || 0, shiftAmt: s.wf_shiftAmt || 0, zeroAmt: s.wf_zeroAmt || 0, zeroOver: s.wf_zeroOver || 0,
