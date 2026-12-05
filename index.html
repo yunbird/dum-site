@@ -1789,7 +1789,7 @@ function wfStrip(o){
   return "<div class='wf'>"
     + st("", "① 전체 덤", fmtWon(o.dumAmt), "매출 " + fmtWon(o.salesAmt) + " · 사용률 " + wfPct(o.dumRate))
     + (o.ctrlAmt ? "<span class='op'>−</span>" + (function(){ if (o.code) PROMO_CTRL_ONE[o.code] = o;
-        return st("bad' style='cursor:pointer' data-ctrl='" + promoEsc(o.code || "") + "' title='누르면 대리점별 품목을 봅니다","💸 덤사용 통제 품목 🔍", fmtWon(o.ctrlAmt), "한도 없이 바로 변상 " + fmtWon(o.ctrlComp || 0) + " · <u>눌러서 품목 보기</u>"); })() : "")
+        return st("bad' style='cursor:pointer' data-ctrl='" + promoEsc(o.code || "") + "' title='누르면 대리점별 품목을 봅니다","💸 바로 변상 덤 🔍", fmtWon(o.ctrlAmt), "통제 품목" + (o.zeroCtrlAmt ? " + 매장 실적0·반품 " + fmtWon(o.zeroCtrlAmt) : "") + " · 한도 없이 변상 " + fmtWon(o.ctrlComp || 0) + " · <u>눌러서 품목 보기</u>"); })() : "")
     + "<span class='op'>−</span>" + st("ok", "② 공통 행사 인정", fmtWon(o.commonAppr || 0), "전체 대리점 공통 (먼저 인정)")
     + "<span class='op'>−</span>" + st("ok", "③ 자체행사 인정", fmtWon(o.promoAppr), o.shiftAmt ? "↘ 남는 한도로 " + fmtWon(o.shiftAmt) + " 옮김 (한도 먼저, 신상품 포함)" : "취합양식·직접추가 강도 이내 + 수기")
     + "<span class='op'>=</span>" + st("", "한도 적용 대상", fmtWon(o.pool), "매출 대비 " + wfPct(o.poolRate))
@@ -1903,7 +1903,7 @@ function promoCtrlPopup(code){
 }
 function wfTotals(s){
   return {dumAmt: s.wf_dumAmt, salesAmt: s.wf_salesAmt, blockedAmt: s.wf_blockedAmt || 0, shiftAmt: s.wf_shiftAmt || 0, zeroAmt: s.wf_zeroAmt || 0, zeroOver: s.wf_zeroOver || 0,
-    ctrlAmt: s.wf_ctrlAmt || 0, ctrlComp: s.wf_ctrlComp || 0, commonAppr: s.wf_commonAppr || 0, promoAppr: s.wf_promoAppr, pool: s.wf_pool, limit: s.wf_limit,
+    ctrlAmt: s.wf_ctrlAmt || 0, ctrlComp: s.wf_ctrlComp || 0, zeroCtrlAmt: s.wf_zeroCtrlAmt || 0, commonAppr: s.wf_commonAppr || 0, promoAppr: s.wf_promoAppr, pool: s.wf_pool, limit: s.wf_limit,
     remainLimit: s.wf_remainLimit, overFinal: s.wf_overFinal, compensation: s.wf_compensation,
     dumRate: s.wf_salesAmt ? s.wf_dumAmt / s.wf_salesAmt : null, poolRate: s.wf_salesAmt ? s.wf_pool / s.wf_salesAmt : null,
     taxRatio: s.wf_compensation && s.wf_overFinal ? ((s.wf_compensation / s.wf_overFinal) - 1.05) / (1.155 - 1.05) : 0};
@@ -1914,7 +1914,7 @@ var PROMO_RG_ORDER = ["수도권","강원권","충청권","전라권","경상권
 var PROMO_RG_MERGE = {"전남권":"전라권","전북권":"전라권","경북권":"경상권","경남권":"경상권"};
 function promoRg(o){ return PROMO_RG_MERGE[o.region] || o.region || "기타"; }
 function promoRgSum(list){
-  var k = ["salesAmt","dumAmt","blockedAmt","ctrlAmt","ctrlComp","shiftAmt","zeroAmt","zeroOver","commonAppr","promoAppr","pool","limit","limUsed","overFinal","remainLimit","compensation","promoDumAmt","excessAmt"];
+  var k = ["salesAmt","dumAmt","blockedAmt","ctrlAmt","ctrlComp","zeroCtrlAmt","shiftAmt","zeroAmt","zeroOver","commonAppr","promoAppr","pool","limit","limUsed","overFinal","remainLimit","compensation","promoDumAmt","excessAmt"];
   var t = {n: list.length, overN: 0, over: 0, ok: 0, unused: 0, targets: 0, taxW: 0};
   k.forEach(function(x){ t[x] = 0; });
   list.forEach(function(o){
