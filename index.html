@@ -234,6 +234,16 @@
   .pv-forced .fxi span{flex:1 1 180px;min-width:0}
   .pv-forced input.fxq,.pv-chips input.cq{width:76px;font-size:13px;padding:4px 6px;border:2px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
   .pv-forced .fxd{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}
+  .pv-forced .fxi input.fxx{width:17px;height:17px;cursor:pointer}
+  .pv-forced .fxi.sel span{text-decoration:line-through;color:var(--over)}
+  .pv-forced .fxbox{border:1px dashed var(--line);border-radius:8px;padding:6px 8px;margin:6px 0}
+  .pv-forced .fxlist{max-height:320px;overflow:auto}
+  .pv-forced input.fxaq,.pv-forced input.fxflt{flex:1 1 220px;font-size:13px;padding:6px 8px;border:2px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+  .pv-forced .fxares{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:4px 0}
+  .pv-forced .fxares:empty{display:none}
+  .pv-forced .fxares div{padding:6px 10px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px;display:flex;justify-content:space-between;gap:8px}
+  .pv-forced .fxares div:hover{background:var(--chip)}
+  .pv-forced .fxares small{color:var(--muted);white-space:nowrap}
   .pv-forced .fxd input[type=date]{font-size:13px;padding:4px 6px;border:2px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
   .pv-seg{display:inline-flex;border:2px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 8px}
   .pv-seg button{font-size:13px;font-weight:700;padding:7px 12px;border:0;background:var(--card);color:var(--muted);cursor:pointer}
@@ -1786,14 +1796,15 @@ function wfPct(v){ return (v===null||v===undefined||!isFinite(v)) ? "-" : (v*100
 function wfStrip(o){
   if (!o) return "";
   var st = function(cls, lab, val, sub){ return "<div class='st " + cls + "'><span>" + lab + "</span><b>" + val + "</b>" + (sub ? "<i>" + sub + "</i>" : "") + "</div>"; };
+  var apx = function(k, v){ return v > 0 ? "' style='cursor:pointer' data-apx='" + k + "' data-apc='" + promoEsc(o.code || "") + "' title='누르면 대리점별 품목·수량·금액을 봅니다" : ""; };
   return "<div class='wf'>"
     + st("", "① 전체 덤", fmtWon(o.dumAmt), "매출 " + fmtWon(o.salesAmt) + " · 사용률 " + wfPct(o.dumRate))
     + (o.ctrlAmt ? "<span class='op'>−</span>" + (function(){ if (o.code) PROMO_CTRL_ONE[o.code] = o;
         return st("bad' style='cursor:pointer' data-ctrl='" + promoEsc(o.code || "") + "' title='누르면 대리점별 품목을 봅니다","💸 바로 변상 덤 🔍", fmtWon(o.ctrlAmt), "통제 품목" + (o.zeroCtrlAmt ? " + 매장 실적0·반품 " + fmtWon(o.zeroCtrlAmt) : "") + " · 한도 없이 변상 " + fmtWon(o.ctrlComp || 0) + " · <u>눌러서 품목 보기</u>"); })() : "")
-    + "<span class='op'>−</span>" + st("ok", "② 공통 행사 인정", fmtWon(o.commonAppr || 0), "전체 대리점 공통 (먼저 인정)")
-    + "<span class='op'>−</span>" + st("ok", "③ 자체행사 인정", fmtWon(o.promoAppr), o.shiftAmt ? "↘ 남는 한도로 " + fmtWon(o.shiftAmt) + " 옮김 (한도 먼저, 신상품 포함)" : "취합양식·직접추가 강도 이내 + 수기")
+    + "<span class='op'>−</span>" + st("ok" + apx("common", o.commonAppr), "② 공통 행사 인정" + (o.commonAppr > 0 ? " 🔍" : ""), fmtWon(o.commonAppr || 0), "전체 대리점 공통 (먼저 인정)" + (o.commonAppr > 0 ? " · <u>눌러서 품목 보기</u>" : ""))
+    + "<span class='op'>−</span>" + st("ok" + apx("own", o.promoAppr), "③ 자체행사 인정" + (o.promoAppr > 0 ? " 🔍" : ""), fmtWon(o.promoAppr), (o.shiftAmt ? "↘ 남는 한도로 " + fmtWon(o.shiftAmt) + " 옮김 (한도 먼저, 신상품 포함)" : "취합양식·직접추가 강도 이내 + 수기") + (o.promoAppr > 0 ? " · <u>눌러서 품목 보기</u>" : ""))
     + "<span class='op'>=</span>" + st("", "한도 적용 대상", fmtWon(o.pool), "매출 대비 " + wfPct(o.poolRate))
-    + "<span class='op'>−</span>" + st("lim", "④ 자유한도 3.8%", fmtWon(o.limit), (o.remainLimit > 0 ? "남은 한도 " + fmtWon(o.remainLimit) : "한도 모두 사용"))
+    + "<span class='op'>−</span>" + st("lim" + apx("limit", Math.min(o.limit || 0, o.pool || 0)), "④ 자유한도 3.8%" + (Math.min(o.limit || 0, o.pool || 0) > 0 ? " 🔍" : ""), fmtWon(o.limit), (o.remainLimit > 0 ? "남은 한도 " + fmtWon(o.remainLimit) : "한도 모두 사용") + (Math.min(o.limit || 0, o.pool || 0) > 0 ? " · <u>눌러서 품목 보기</u>" : ""))
     + "<span class='op'>=</span>" + st(o.overFinal > 0 ? "bad" : "ok", "⑤ 최종 초과", o.overFinal > 0 ? fmtWon(o.overFinal) : "없음", o.overFinal > 0 ? "한도 넘은 금액" : "한도 이내")
     + "<span class='op'>→</span>" + st((o.compensation > 0 ? "bad" : "ok") + (o.compensation > 0 ? "' style='cursor:pointer' data-compx='" + promoEsc(o.code || "") + "' title='누르면 변상 품목·수량·금액을 봅니다" : ""),
         "변상청구액" + (o.compensation > 0 ? " 🔍" : ""), o.compensation > 0 ? fmtWon(o.compensation) : "0",
@@ -1813,6 +1824,72 @@ document.addEventListener("click", function(e){
   var c = e.target && e.target.closest && e.target.closest("[data-compx]");
   if (c) promoCompPopup(c.getAttribute("data-compx"));
 });
+/* ② 공통 행사 인정 · ③ 자체행사 인정 · ④ 자유한도 칸 → 대리점별 품목·수량·금액 팝업 (2026-12-15, 정산 엑셀과 같은 줄) */
+document.addEventListener("click", function(e){
+  var c = e.target && e.target.closest && e.target.closest("[data-apx]");
+  if (c) promoApprPopup(c.getAttribute("data-apx"), c.getAttribute("data-apc"));
+});
+var PROMO_APPR_LAB = {common: ["🤝", "공통 행사 인정", "전체 대리점 공통 행사(신상품 등)로 먼저 인정된 덤"],
+  own: ["✅", "자체행사 인정", "취합양식·직접추가 강도 이내 + 수기로 인정된 덤 (한도 먼저 규칙으로 남는 한도로 옮긴 몫은 빠짐)"],
+  limit: ["🎯", "자유한도 3.8% 사용", "행사로 인정되지 않고 3.8% 한도 안에서 쓴 덤 (한도를 넘어 변상된 몫은 빠짐 · 김치원가 대리점 김치 포함)"]};
+function promoApprPopup(kind, code){
+  var ym = PROMO.ym || PROMO_FILE_YM, L0 = PROMO_APPR_LAB[kind] || ["", kind, ""];
+  var ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+  ov.innerHTML = "<div class='cpbox' style='background:var(--card,#fff);border-radius:12px;max-width:1000px;width:100%;max-height:88vh;overflow:auto;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.3)'><div class='pv-note'>" + L0[1] + " 품목을 계산하는 중... (처음엔 10~30초)</div></div>";
+  ov.addEventListener("click", function(e){ if (e.target === ov || (e.target.hasAttribute && e.target.hasAttribute("data-x"))) ov.remove(); });
+  document.body.appendChild(ov);
+  var box = ov.querySelector(".cpbox");
+  fetch(API + "/dum-trace?token=" + encodeURIComponent(localStorage.getItem("dumToken")) + "&ym=" + encodeURIComponent(ym) + "&mode=month&kind=appr&code=__ALL__")
+    .then(function(r){ return r.json(); }).then(function(d){
+      if (!d.ok || !d[kind]){ box.innerHTML = "<div class='pv-note'>" + promoEsc(d.message || "자료가 없습니다 (PC가 켜져 있을 때 다시 올라가요)") + "</div><button class='tool-btn' data-x>닫기</button>"; return; }
+      var rgOf = function(r){ return PROMO_RG_MERGE[r.region] || r.region || "기타"; };
+      var keep = function(r){ return code ? r.code === code : (!PROMO_RG || rgOf(r) === PROMO_RG); };
+      var K = d[kind], D = K.dealers.filter(keep), I = K.items.filter(keep), Ln = K.lines.filter(keep);
+      var lab = code ? (D[0] ? D[0].dealer : "") : (PROMO_RG || "전체");
+      var draw = function(q){
+        q = (q || "").trim().toLowerCase();
+        var tA = 0, tQ = 0, nI = 0, h = "";
+        D.forEach(function(x){
+          var its = I.filter(function(a){ return a.code === x.code && (!q || (a.pname + " " + a.pcode + " " + x.dealer).toLowerCase().indexOf(q) >= 0); });
+          if (!its.length) return;
+          var sA = 0, sQ = 0; its.forEach(function(a){ sA += a.amt; sQ += a.qty; }); tA += sA; tQ += sQ; nI += its.length;
+          h += "<tr class='dl' style='background:var(--soft,#f3f6fa)'><td colspan='3'><b>" + promoEsc(x.dealer) + "</b> <small>" + promoEsc(rgOf(x)) + " · " + its.length + "품목 · 매장 " + x.stores + "곳</small></td><td><b>" + promoFmtQ(sQ) + "</b></td><td><b>" + fmtWon(sA) + "</b></td><td></td><td></td></tr>"
+            + its.map(function(a){ return "<tr><td style='padding-left:18px'>" + promoEsc(a.pname) + "</td><td><small>" + promoEsc(a.pcode) + "</small></td><td>" + promoEsc(a.tax) + "</td><td>" + promoFmtQ(a.qty) + "개</td><td>" + fmtWon(a.amt) + "</td><td>" + a.stores + "</td><td style='white-space:normal;text-align:left'><small>" + promoEsc(a.tag || "") + "</small></td></tr>"; }).join("");
+        });
+        box.querySelector(".aptb").innerHTML = h ? "<div class='pv-wrap'><table class='pv-tbl' style='width:100%'><tr><th>대리점 / 품목</th><th>품번</th><th>과세</th><th>덤 수량</th><th>덤금액(재고단가)</th><th>매장 수</th><th>" + (kind === "own" ? "행사 유형" : kind === "common" ? "공통 행사" : "비고") + "</th></tr>" + h
+          + "<tr class='tot'><td colspan='3'>합계 (" + D.length + "곳 · " + nI + "품목)</td><td>" + promoFmtQ(tQ) + "</td><td>" + fmtWon(tA) + "</td><td></td><td></td></tr></table></div>"
+          : "<div class='pv-note'>" + (q ? "찾는 품목이 없습니다." : "해당 품목이 없습니다.") + "</div>";
+      };
+      box.innerHTML = "<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap'><h3 style='margin:0'>" + L0[0] + " " + L0[1] + " 품목 — " + promoEsc(lab) + " (" + promoEsc(ym) + ")</h3>"
+        + "<span><button class='tool-btn primary' data-apxl>📥 엑셀 다운로드</button> <button class='tool-btn' data-x>닫기</button></span></div>"
+        + "<div class='pv-note'>" + L0[2] + ". 물량지원 정산 엑셀과 같은 줄 (" + promoEsc(d.period.s) + " ~ " + promoEsc(d.period.e) + ", 덤금액 = 재고단가). 위 칸 금액과 반올림으로 몇 원 차이 날 수 있어요.</div>"
+        + "<div style='margin:6px 0'><input class='apq' placeholder='품목명·품번·대리점 찾기' style='width:100%;max-width:340px;font-size:14px;padding:7px 10px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)'></div>"
+        + "<div class='aptb'></div>";
+      draw("");
+      var tm = null; box.querySelector(".apq").addEventListener("input", function(){ var v = this.value; clearTimeout(tm); tm = setTimeout(function(){ draw(v); }, 250); });
+      box.querySelector("[data-apxl]").addEventListener("click", function(){
+        if (typeof XLSX === "undefined"){ alert("엑셀 모듈을 불러오지 못했습니다"); return; }
+        var tA = 0, tQ = 0;
+        var a1 = [[ym + " " + L0[1] + " 품목 — " + lab], [L0[2] + " · 덤금액 = 재고단가 · 물량지원 정산 엑셀과 같은 줄"], [],
+                  ["권역", "대리점", "품번", "품목명", "과세", "대리점 매출수량", "덤 수량", "덤금액(재고단가)", "매장 수", kind === "own" ? "행사 유형" : kind === "common" ? "공통 행사" : "비고"]];
+        I.forEach(function(a){ tA += a.amt; tQ += a.qty; a1.push([rgOf(a), a.dealer, a.pcode, a.pname, a.tax, a.salesQty || 0, a.qty, a.amt, a.stores, a.tag || ""]); });
+        a1.push(["", "합계 (" + D.length + "곳 · " + I.length + "품목)", "", "", "", "", Math.round(tQ * 1000) / 1000, tA, "", ""]);
+        var a2 = [["권역", "대리점", "품번", "품목명", "과세", "매장", "덤 수량", "덤금액(재고단가)", "비고"]], lA = 0;
+        Ln.forEach(function(r){ lA += r.amt; a2.push([rgOf(r), r.dealer, r.pcode, r.pname, r.tax, r.store, r.qty, r.amt, r.tag || ""]); });
+        a2.push(["", "합계 (" + Ln.length + "줄)", "", "", "", "", "", lA, ""]);
+        var a3 = [["권역", "대리점", "매출액", "품목 수", "매장 수", "덤 수량", "덤금액(재고단가)"]], dA = 0;
+        D.forEach(function(x){ dA += x.amt; a3.push([rgOf(x), x.dealer, x.sales, x.items, x.stores, x.qty, x.amt]); });
+        a3.push(["", "합계 (" + D.length + "곳)", "", "", "", "", dA]);
+        var wb = XLSX.utils.book_new(), s1 = XLSX.utils.aoa_to_sheet(a1), s2 = XLSX.utils.aoa_to_sheet(a2), s3 = XLSX.utils.aoa_to_sheet(a3);
+        s1["!cols"] = [{wch:8},{wch:16},{wch:15},{wch:34},{wch:6},{wch:12},{wch:10},{wch:14},{wch:8},{wch:24}];
+        s2["!cols"] = [{wch:8},{wch:16},{wch:15},{wch:32},{wch:6},{wch:28},{wch:10},{wch:14},{wch:20}];
+        s3["!cols"] = [{wch:8},{wch:16},{wch:14},{wch:8},{wch:8},{wch:10},{wch:14}];
+        XLSX.utils.book_append_sheet(wb, s1, "품목"); XLSX.utils.book_append_sheet(wb, s2, "매장별"); XLSX.utils.book_append_sheet(wb, s3, "대리점 요약");
+        XLSX.writeFile(wb, L0[1].replace(/[ .%]/g, "") + "_" + ym + "_" + lab + ".xlsx");
+      });
+    }).catch(function(){ box.innerHTML = "<div class='pv-note'>서버에 연결할 수 없습니다</div><button class='tool-btn' data-x>닫기</button>"; });
+}
 function promoCompPopup(code){
   var ym = PROMO.ym || PROMO_FILE_YM;
   var ov = document.createElement("div");
@@ -2475,8 +2552,14 @@ function promoRenderForced(openForm){
                 + (r.toComp ? "<div class='fxd' style='color:#b91c1c;font-weight:700'>💸 변상 기간 <input type='date' class='fxcf' value='" + promoEsc(r.compFrom || "") + "'> ~ <input type='date' class='fxct' value='" + promoEsc(r.compTo || "") + "'>"
                   + " <small style='font-weight:400'>(비우면 위 기간 전체 · 이 날짜 덤만 바로 변상, 나머지 날짜는 3.8% 한도)</small></div>" : "")
                 + "<label class='fxd' style='cursor:pointer'><input type='checkbox' class='fxnc'" + (r.noCommon ? " checked" : "") + "> 신상품(공통 행사) 인정도 안 함 → 3.8% 한도에서만 사용</label>"
-                + r.items.map(function(i, k){ return "<div class='fxi'><span>" + promoEsc(i.pname || i.pcode) + "</span>지원 불가 <input type='number' class='fxq' data-k='" + k + "' min='0' step='1' placeholder='전부' value='"
-                  + (i.qty === null || i.qty === undefined ? "" : i.qty) + "'>개</div>"; }).join("")
+                + "<div class='fxbox'><div class='fxd' style='margin:0 0 4px'><b>품목 " + r.items.length + "개</b>"
+                + (r.items.length > 8 ? " <input class='fxflt' placeholder='목록에서 품목 찾기 (이름·품번)'>" : "")
+                + " <label style='cursor:pointer;font-size:13px'><input type='checkbox' class='fxall'> 전체 선택</label>"
+                + " <button class='tool-btn' data-fxrm='" + promoEsc(r.id) + "' disabled>🗑 체크한 품목 빼기</button></div>"
+                + "<div class='fxlist'>" + r.items.map(function(i, k){ return "<div class='fxi' data-txt='" + promoEsc(((i.pname || "") + " " + i.pcode).toLowerCase()) + "'><input type='checkbox' class='fxx' data-k='" + k + "' title='체크하고 위 ‘체크한 품목 빼기’를 누르면 이 품목을 지원 불가에서 뺍니다'><span>" + promoEsc(i.pname || i.pcode) + " <small style='color:var(--muted)'>" + promoEsc(i.pcode) + "</small></span>지원 불가 <input type='number' class='fxq' data-k='" + k + "' min='0' step='1' placeholder='전부' value='"
+                  + (i.qty === null || i.qty === undefined ? "" : i.qty) + "'>개</div>"; }).join("") + "</div>"
+                + "<div class='fxd'><input class='fxaq' placeholder='＋ 품목 추가: 품목명·품번 검색해서 클릭 (여러 개 가능)'></div><div class='fxares'></div>"
+                + "<div class='pv-chips fxachips'></div><button class='tool-btn primary' data-fxadd='" + promoEsc(r.id) + "' style='display:none'>＋ 고른 품목 추가 저장</button></div>"
                 + "<div class='pv-note' style='margin:2px 0'>수량 = 대리점마다 이 품목 덤을 이만큼까지 지원 불가 (먼저 나간 출고부터), 비우면 기간 덤 전부</div>"
                 + "<button class='tool-btn primary' data-fxsave='" + promoEsc(r.id) + "'>수정 저장</button> <span class='fxst' style='font-weight:700;color:var(--over)'>기간·체크·수량을 바꾸면 자동 저장됩니다</span>"
               : "품목: " + r.items.map(function(i){ return promoEsc(i.pname || i.pcode) + " (" + qtxt(i) + ")"; }).join(", "))
@@ -2617,6 +2700,68 @@ function promoRenderForced(openForm){
         });
       }); });
       box.querySelectorAll("[data-fxsave]").forEach(function(b){ b.addEventListener("click", function(){ saveCard(b.getAttribute("data-fxsave"), false); }); });
+      // 등록된 지원 불가 안에서 품목 빼기·추가 (사용자 2026-12-15)
+      var saveItems = function(card, r0, items, msg, btn){
+        var st = card.querySelector(".fxst");
+        if (btn) btn.disabled = true; if (st) st.textContent = "저장 중...";
+        post("/dum-promo-forced-update", {id: r0.id, items: items, from: card.querySelector(".fxf").value || r0.from, to: card.querySelector(".fxt").value || r0.to, noCommon: card.querySelector(".fxnc").checked}, function(r){
+          if (!r.ok){ if (btn) btn.disabled = false; if (st) st.textContent = "⚠ 저장 실패"; alert(r.message || "저장 실패"); return; }
+          promoAfterFileChange(msg + " 다시 계산 중입니다(10~30초)...");
+        });
+      };
+      var curItems = function(card, r0){   // 화면에 적어둔 수량까지 그대로 살려서
+        return r0.items.map(function(i, k){ var e = card.querySelector(".fxq[data-k='" + k + "']"), v = e ? e.value.trim() : "";
+          return {pcode: i.pcode, pname: i.pname, qty: v === "" ? null : (+v >= 0 ? +v : (i.qty === undefined ? null : i.qty))}; });
+      };
+      box.querySelectorAll("[data-fxid]").forEach(function(card){
+        var id = card.getAttribute("data-fxid"), r0 = rules.filter(function(x){ return x.id === id; })[0];
+        var rm = card.querySelector("[data-fxrm]"); if (!r0 || !rm) return;
+        var refresh = function(){ var n = card.querySelectorAll(".fxx:checked").length;
+          rm.disabled = !n; rm.textContent = n ? "🗑 체크한 " + n + "개 빼기" : "🗑 체크한 품목 빼기";
+          card.querySelectorAll(".fxi").forEach(function(d){ var x = d.querySelector(".fxx"); d.classList.toggle("sel", !!(x && x.checked)); }); };
+        card.querySelectorAll(".fxx").forEach(function(x){ x.addEventListener("change", refresh); });
+        var all = card.querySelector(".fxall");
+        all.addEventListener("change", function(){ var on = all.checked;
+          card.querySelectorAll(".fxi").forEach(function(d){ if (d.style.display !== "none") d.querySelector(".fxx").checked = on; }); refresh(); });
+        var flt = card.querySelector(".fxflt");
+        if (flt) flt.addEventListener("input", function(){ var s = flt.value.trim().toLowerCase();
+          card.querySelectorAll(".fxi").forEach(function(d){ d.style.display = !s || d.getAttribute("data-txt").indexOf(s) >= 0 ? "" : "none"; }); });
+        rm.addEventListener("click", function(){
+          var del = {}; card.querySelectorAll(".fxx:checked").forEach(function(x){ del[x.getAttribute("data-k")] = 1; });
+          var keep = curItems(card, r0).filter(function(i, k){ return !del[k]; }), gone = r0.items.filter(function(i, k){ return del[k]; });
+          if (!gone.length) return;
+          if (!keep.length){ alert("품목을 모두 빼면 지원 불가가 비어요.\n통째로 없애려면 오른쪽 ‘삭제’ 버튼을 눌러주세요."); return; }
+          if (!confirm(gone.length + "개 품목을 이 지원 불가에서 뺄까요?\n" + gone.slice(0, 10).map(function(i){ return "· " + (i.pname || i.pcode); }).join("\n") + (gone.length > 10 ? "\n… 외 " + (gone.length - 10) + "개" : "") + "\n\n뺀 품목 덤은 다시 자체행사로 인정될 수 있어요 (10~30초 다시 계산)")) return;
+          saveItems(card, r0, keep, gone.length + "개 품목을 뺐습니다.", rm);
+        });
+        // 품목 추가: 검색 → 클릭해서 고르기 → 한 번에 저장
+        var aq = card.querySelector(".fxaq"), ares = card.querySelector(".fxares"), achips = card.querySelector(".fxachips"), addBtn = card.querySelector("[data-fxadd]"), picks = [], atm = null;
+        var drawPicks = function(){
+          achips.innerHTML = picks.map(function(c, i){ return "<span>" + promoEsc(c.pname || c.pcode) + "<b data-pi='" + i + "'>×</b></span>"; }).join("");
+          achips.querySelectorAll("[data-pi]").forEach(function(x){ x.addEventListener("click", function(){ picks.splice(+x.getAttribute("data-pi"), 1); drawPicks(); }); });
+          addBtn.style.display = picks.length ? "" : "none"; addBtn.textContent = "＋ 고른 " + picks.length + "개 추가 저장";
+        };
+        aq.addEventListener("input", function(){ clearTimeout(atm); atm = setTimeout(function(){
+          var s = aq.value.trim(); if (!s){ ares.innerHTML = ""; return; }
+          fetch(API + "/dum-promo-items?token=" + encodeURIComponent(localStorage.getItem("dumToken")) + "&ym=" + encodeURIComponent(fym) + "&code=" + encodeURIComponent(r0.dealerCode || "") + "&q=" + encodeURIComponent(s))
+            .then(function(r){ return r.json(); }).then(function(r){
+              var have = {}; r0.items.forEach(function(i){ have[i.pcode] = 1; });
+              var items = (r && r.items) || [];
+              ares.innerHTML = items.map(function(it){ var ex = have[it.pcode];
+                return "<div data-pc='" + promoEsc(it.pcode) + "' data-pn='" + promoEsc(it.pname) + "'" + (ex ? " style='opacity:.5;cursor:default'" : "") + "><span>" + promoEsc(it.pname) + " <small>" + promoEsc(it.pcode) + "</small></span>"
+                  + "<small>" + (ex ? "이미 들어 있음" : "매출 " + promoFmtQ(it.salesQty) + " · 덤 " + promoFmtQ(it.dumQty)) + "</small></div>"; }).join("")
+                || "<div style='cursor:default'><small>검색 결과가 없습니다</small></div>";
+              ares.querySelectorAll("[data-pc]").forEach(function(d){ d.addEventListener("click", function(){
+                var pc = d.getAttribute("data-pc"); if (have[pc] || picks.some(function(c){ return c.pcode === pc; })) return;
+                picks.push({pcode: pc, pname: d.getAttribute("data-pn"), qty: null}); drawPicks(); }); });
+            });
+        }, 300); });
+        addBtn.addEventListener("click", function(){
+          if (!picks.length) return;
+          if (!confirm(picks.length + "개 품목을 이 지원 불가에 추가할까요? (수량은 ‘전부’로 들어가요. 저장 뒤 수량을 고칠 수 있어요, 10~30초 다시 계산)")) return;
+          saveItems(card, r0, curItems(card, r0).concat(picks), picks.length + "개 품목을 추가했습니다.", addBtn);
+        });
+      });
       box.querySelectorAll("[data-fxid]").forEach(function(card){
         var id = card.getAttribute("data-fxid"), tm = null;
         card.querySelectorAll(".fxf,.fxt,.fxnc,.fxq,.fxcf,.fxct").forEach(function(x){ x.addEventListener("change", function(){

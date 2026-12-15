@@ -47,6 +47,7 @@
       if (w.__miss) return miss(w);
       return reply({ ok:true, period:w.period, dealers:w.settle, generatedAt:w.generatedAt });
     });
+    if (kind === "appr") return get(token, "appr|" + ym + "|__ALL__").then(function(d){ return d.__miss ? miss(d) : reply(Object.assign({ ok:true }, d)); });
     if (kind === "comp") return get(token, "comp|" + ym + "|" + code).then(function(d){ return d.__miss ? miss(d) : reply(Object.assign({ ok:true }, d)); });
     return get(token, "item|" + ym + "|" + code).then(function(d){
       if (d.__miss) return miss(d);
