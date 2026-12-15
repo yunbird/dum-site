@@ -2545,13 +2545,15 @@ function promoRenderForced(openForm){
           + (r.toComp ? " <span class='pv-tag' style='background:#b91c1c;color:#fff'>덤사용 통제 → 덤물량 변상" + (r.compFrom || r.compTo ? " " + md(r.compFrom || r.from) + " ~ " + md(r.compTo || r.to) : " (기간 전체)") + "</span>" : " <span class='pv-tag' style='" + (r.noCommon ? "background:#fee2e2;color:#b91c1c" : "") + "'>" + (r.noCommon ? "신상품도 제외 → 3.8%만" : "신상품은 인정") + "</span>")
           + (mine ? " <button class='tool-btn" + (r.toComp ? " primary" : "") + "' data-fxcomp='" + promoEsc(r.id) + "' title='켜면 이 품목 덤은 3.8% 한도에 넣지 않고 전부 변상으로 뺍니다'>" + (r.toComp ? "💸 덤물량 변상 ON (끄기)" : "💸 덤물량 변상으로 빼기") + "</button>" : "")
           + (mine && r.toComp ? " <button class='tool-btn" + (r.sampleOk ? " primary" : "") + "' data-fxsmp='" + promoEsc(r.id) + "' title='켜면 덤구분이 시식·증정품인 덤은 바로 변상하지 않고 3.8% 한도에 넣습니다'>" + (r.sampleOk ? "🍽 시식·증정품 → 3.8% ON (끄기)" : "🍽 시식·증정품은 3.8%로") + "</button>" : "")
+          + (mine && r.toComp ? " <button class='tool-btn" + (r.noCommon ? "" : " primary") + "' data-fxnew='" + promoEsc(r.id) + "' title='켜져 있으면 통제 품목이라도 신상품(공통 행사)은 먼저 공통 지원, 끄면 신상품 덤도 바로 변상'>" + (r.noCommon ? "🆕 신상품도 통제 (눌러서 공통 지원)" : "🆕 신상품은 공통 지원 ON (끄기)") + "</button>" : "")
+          + (!mine && r.toComp ? " <span class='pv-tag'>" + (r.noCommon ? "신상품도 통제" : "신상품은 공통 지원") + "</span>" : "")
           + (!mine && r.toComp && r.sampleOk ? " <span class='pv-tag'>시식·증정품은 3.8%</span>" : "")
           + (mine ? "<button class='del' data-fxdel='" + promoEsc(r.id) + "'>삭제</button>" : "")
           + "<div class='it'>" + (mine
               ? "<div class='fxd'>기간 <input type='date' class='fxf' value='" + promoEsc(r.from) + "'> ~ <input type='date' class='fxt' value='" + promoEsc(r.to) + "'></div>"
                 + (r.toComp ? "<div class='fxd' style='color:#b91c1c;font-weight:700'>💸 변상 기간 <input type='date' class='fxcf' value='" + promoEsc(r.compFrom || "") + "'> ~ <input type='date' class='fxct' value='" + promoEsc(r.compTo || "") + "'>"
                   + " <small style='font-weight:400'>(비우면 위 기간 전체 · 이 날짜 덤만 바로 변상, 나머지 날짜는 3.8% 한도)</small></div>" : "")
-                + "<label class='fxd' style='cursor:pointer'><input type='checkbox' class='fxnc'" + (r.noCommon ? " checked" : "") + "> 신상품(공통 행사) 인정도 안 함 → 3.8% 한도에서만 사용</label>"
+                + "<label class='fxd' style='cursor:pointer'><input type='checkbox' class='fxnc'" + (r.noCommon ? " checked" : "") + "> " + (r.toComp ? "신상품(공통 행사)도 통제 → 신상품 덤도 바로 변상 (끄면 신상품은 먼저 공통 지원)" : "신상품(공통 행사) 인정도 안 함 → 3.8% 한도에서만 사용") + "</label>"
                 + "<div class='fxbox'><div class='fxd' style='margin:0 0 4px'><b>품목 " + r.items.length + "개</b>"
                 + (r.items.length > 8 ? " <input class='fxflt' placeholder='목록에서 품목 찾기 (이름·품번)'>" : "")
                 + " <label style='cursor:pointer;font-size:13px'><input type='checkbox' class='fxall'> 전체 선택</label>"
@@ -2590,7 +2592,7 @@ function promoRenderForced(openForm){
         + "<input type='date' id='pfxFrom' value='" + rng[0] + "'><span class='pv-sep'>~</span><input type='date' id='pfxTo' value='" + rng[1] + "'></div>"
         + "<div class='row'><input class='q' id='pfxQ' placeholder='품목명·품번 검색해서 클릭하면 추가 (여러 개 가능)'></div>"
         + "<div class='res' id='pfxRes'></div><div class='pv-chips' id='pfxChips'></div>"
-        + "<div class='row'><label style='display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700'><input type='checkbox' id='pfxNoCommon' style='width:18px;height:18px'> 신상품(공통 행사) 인정도 안 함 → 3.8% 한도에서만 사용</label></div>"
+        + "<div class='row'><label style='display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700'><input type='checkbox' id='pfxNoCommon' style='width:18px;height:18px'> 신상품(공통 행사) 인정도 안 함 → 3.8% 한도에서만 사용 <small style='font-weight:400'>(아래 💸 변상을 켜면: 체크 = 신상품 덤도 바로 변상, 안 하면 신상품은 먼저 공통 지원)</small></label></div>"
         + "<div class='row'><label style='display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;color:#b91c1c'><input type='checkbox' id='pfxToComp' style='width:18px;height:18px'> 💸 덤사용 통제 품목 → 3.8% 한도에 넣지 않고 덤물량 전부 변상</label></div>"
         + "<div class='row' id='pfxCompRow' style='display:none;color:#b91c1c;font-weight:700'>변상 기간 <input type='date' id='pfxCompFrom'><span class='pv-sep'>~</span><input type='date' id='pfxCompTo'>"
         + "<small style='font-weight:400;color:var(--muted)'>비우면 위 기간 전체 · 다르게 잡아야 하면 날짜를 넣으세요 (그 날짜 덤만 바로 변상)</small>"
@@ -2687,6 +2689,16 @@ function promoRenderForced(openForm){
         post("/dum-promo-forced-update", {id: id, items: r0.items, from: r0.from, to: r0.to, noCommon: !!r0.noCommon, toComp: on, sampleOk: !!r0.sampleOk, compFrom: r0.compFrom || "", compTo: r0.compTo || ""}, function(r){
           if (!r.ok){ b.disabled = false; alert(r.message || "저장 실패"); return; }
           promoAfterFileChange(on ? "덤물량 변상으로 바꿨습니다. 다시 계산 중입니다(10~30초)..." : "덤물량 변상을 껐습니다. 다시 계산 중입니다(10~30초)...");
+        });
+      }); });
+      box.querySelectorAll("[data-fxnew]").forEach(function(b){ b.addEventListener("click", function(){
+        var id = b.getAttribute("data-fxnew"), r0 = rules.filter(function(x){ return x.id === id; })[0]; if (!r0) return;
+        var nc = !r0.noCommon;   // true = 신상품도 통제
+        if (!confirm(nc ? "신상품(공통 행사) 덤도 통제로 바로 변상할까요? (10~30초 다시 계산)" : "통제 품목이라도 신상품(공통 행사)은 먼저 공통 지원하고, 남는 덤만 바로 변상할까요? (10~30초 다시 계산)")) return;
+        b.disabled = true;
+        post("/dum-promo-forced-update", {id: id, items: r0.items, from: r0.from, to: r0.to, noCommon: nc}, function(r){
+          if (!r.ok){ b.disabled = false; alert(r.message || "저장 실패"); return; }
+          promoAfterFileChange(nc ? "신상품도 통제로 바로 변상합니다. 다시 계산 중입니다(10~30초)..." : "신상품은 먼저 공통 지원합니다. 다시 계산 중입니다(10~30초)...");
         });
       }); });
       box.querySelectorAll("[data-fxsmp]").forEach(function(b){ b.addEventListener("click", function(){
