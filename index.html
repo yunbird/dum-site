@@ -73,6 +73,8 @@
   .tool-btn{font-size:14px;font-weight:700;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
   .tool-btn:active{background:var(--chip)}
   .tool-btn.primary{background:#16a34a;color:#fff;border-color:#16a34a}
+  #pickerToolbar .tool-btn.on{background:#16a34a;color:#fff;border-color:#16a34a}   /* 지금 보고 있는 화면 버튼 (2026-12-17) */
+  #pickerToolbar .tool-btn:active{transform:translateY(1px);filter:brightness(.92)}
 
   /* ── 차트 ── */
   #trendWrap{padding:6px 16px 2px}
@@ -420,7 +422,7 @@
   </div>
 
   <div id="pickerToolbar">
-    <button class="tool-btn primary" id="pickerExcelBtn">📥 권역·대리점 엑셀</button>
+    <button class="tool-btn" id="pickerExcelBtn">📥 권역·대리점 엑셀</button>
     <button class="tool-btn" id="syncBtn">🔄 지금 업데이트 (K-System)</button>
     <button class="tool-btn" id="promoAdminBtn">🏷️ 자체행사 현황</button>
     <button class="tool-btn" id="reportBtn">📄 월간 보고서</button>
@@ -1132,8 +1134,17 @@ function downloadPickerExcel(){
 
 /* ── 관리자 권역 → 대리점 ── */
 var PICKER_DATA = null, PICKER_REGION_IDX = null;
+function pickerToolOn(id){
+  document.querySelectorAll("#pickerToolbar .tool-btn").forEach(function(b){ b.classList.toggle("on", b.id === id); });
+}
+document.getElementById("pickerToolbar").addEventListener("click", function(e){
+  var b = e.target.closest && e.target.closest(".tool-btn"); if (!b) return;
+  if (b.id === "promoAdminBtn" || b.id === "managerBtn") pickerToolOn(b.id);   // 화면이 바뀌는 버튼만 초록색 유지
+  else { b.classList.add("on"); setTimeout(function(){ if (!/promoAdminBtn|managerBtn/.test(b.id)) b.classList.remove("on"); }, 600); }  // 엑셀·업데이트·보고서는 눌렀다는 표시만
+});
 function showPickerRegions(){
   PICKER_REGION_IDX = null;
+  pickerToolOn(null);
   document.getElementById("pickerTitle").textContent = "권역을 선택해주세요";
   document.getElementById("pickerBackBtn").classList.add("hidden");
   document.getElementById("pickerSearchWrap").classList.add("hidden");
