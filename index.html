@@ -2420,7 +2420,10 @@ function promoRenderCommon(){
   fetch(API + "/dum-promo-common?token=" + encodeURIComponent(localStorage.getItem("dumToken")) + "&ym=" + ym)
     .then(function(r){ return r.json(); }).then(function(res){
       var evs = (res && res.events) || [], me = localStorage.getItem("dumId");
-      var rdTxt = function(r){ return r === "r1" ? "1차만" : (r === "r2" ? "2차만" : "월 전체"); };
+      var md = function(d){ return d ? parseInt(d.slice(5,7),10) + "/" + parseInt(d.slice(8),10) : ""; };
+      var rdTxt = function(r, e){ if (e && (e.from || e.to)) return "기간 " + md(e.from) + "~" + md(e.to);
+        return r === "r1" ? "1차만" : (r === "r2" ? "2차만" : "월 전체"); };
+      var ymEnd = ym + "-" + String(new Date(+ym.slice(0,4), +ym.slice(5), 0).getDate()).padStart(2, "0");
       var h = "<div class='pv-common'><h4>📣 전체 대리점 공통 행사 — " + parseInt(ym.slice(5),10) + "월 <span class='pv-tag'>" + evs.length + "건</span>"
         + "<button class='tool-btn primary' id='pcAdd'>＋ 공통 행사 추가</button>"
         + "<button class='tool-btn' id='pcCopy' title='지난달 공통 행사를 이 달로 그대로 가져옵니다'>🔄 전월 내용 동기화</button></h4>"
@@ -2429,7 +2432,7 @@ function promoRenderCommon(){
       if (!evs.length) h += "<div class='pv-note'>등록된 공통 행사가 없습니다.</div>";
       evs.forEach(function(e){
         var mine = isSuper() || e.by === me;
-        h += "<div class='pv-ev'><span class='nm'>" + promoEsc(e.name) + "</span> <span class='pv-tag'>강도 " + promoEsc(e.intensity) + " · " + rdTxt(e.round) + "</span>"
+        h += "<div class='pv-ev'><span class='nm'>" + promoEsc(e.name) + "</span> <span class='pv-tag'>강도 " + promoEsc(e.intensity) + " · " + rdTxt(e.round, e) + "</span>"
           + (e.copiedFrom ? " <span class='pv-tag'>전월 동기화</span>" : "")
           + (mine ? "<button data-ced='" + promoEsc(e.id) + "'>수정</button><button class='del' data-cdel='" + promoEsc(e.id) + "' data-nm='" + promoEsc(e.name) + "'>삭제</button>" : "")
           + "<div class='it'>품목 " + e.items.length + "개: " + e.items.map(function(i){ return promoEsc(i.pname || i.pcode); }).join(", ")
@@ -2440,7 +2443,9 @@ function promoRenderCommon(){
         + "<div class='row'><input class='q' id='pcQ' placeholder='품목명·품번 검색해서 클릭하면 추가 (여러 개 가능)'></div>"
         + "<div class='res' id='pcRes'></div><div class='pv-chips' id='pcChips'></div>"
         + "<div class='row'><input id='pcInt' placeholder='강도: 5+1 / 5+1(100개) / 대리점당 10개' style='flex:1 1 200px'>"
-        + "<select id='pcRd'><option value=''>월 전체</option><option value='r1'>1차만</option><option value='r2'>2차만</option></select></div>"
+        + "<select id='pcRd'><option value=''>월 전체</option><option value='r1'>1차만</option><option value='r2'>2차만</option><option value='custom'>📅 기간 직접 선택</option></select>"
+        + "<span id='pcDates' style='display:none'><input type='date' id='pcFrom' min='" + ym + "-01' max='" + ymEnd + "'> ~ <input type='date' id='pcTo' min='" + ym + "-01' max='" + ymEnd + "'></span></div>"
+        + "<div class='pv-note' id='pcDateNote' style='display:none'>고른 기간 안에 나간 덤만 이 공통 행사로 인정하고, 지원가능 수량도 그 기간 매출로 계산해요.</div>"
         + "<div class='row'><input id='pcNote' placeholder='메모 (선택)' style='flex:1 1 220px' maxlength='100'>"
         + "<button class='tool-btn primary' id='pcSave'>저장</button><button class='tool-btn' id='pcCancel'>닫기</button></div></div></div>";
       box.innerHTML = h;
@@ -2470,9 +2475,13 @@ function promoRenderCommon(){
         PROMO_CEDIT = ev || null; chips = ev ? ev.items.map(function(i){ return {pcode: i.pcode, pname: i.pname}; }) : [];
         document.getElementById("pcTitle").textContent = ev ? "✎ 공통 행사 수정 — " + ev.name : "＋ 공통 행사 추가";
         document.getElementById("pcName").value = ev ? ev.name : ""; document.getElementById("pcInt").value = ev ? ev.intensity : "";
-        document.getElementById("pcRd").value = ev ? (ev.round || "") : ""; document.getElementById("pcNote").value = ev ? (ev.note || "") : "";
+        document.getElementById("pcRd").value = ev ? ((ev.from || ev.to) ? "custom" : (ev.round || "")) : ""; document.getElementById("pcNote").value = ev ? (ev.note || "") : "";
+        document.getElementById("pcFrom").value = (ev && ev.from) || ym + "-01"; document.getElementById("pcTo").value = (ev && ev.to) || ymEnd; showDates();
         q.value = ""; resBox.innerHTML = ""; drawChips(); form.classList.add("on"); document.getElementById("pcName").focus();
       };
+      var showDates = function(){ var on = document.getElementById("pcRd").value === "custom";
+        document.getElementById("pcDates").style.display = on ? "" : "none"; document.getElementById("pcDateNote").style.display = on ? "" : "none"; };
+      document.getElementById("pcRd").addEventListener("change", showDates);
       document.getElementById("pcAdd").addEventListener("click", function(){ open(null); });
       document.getElementById("pcCopy").addEventListener("click", function(){
         var cm = parseInt(ym.slice(5), 10), pm = (cm + 10) % 12 + 1;
@@ -2499,8 +2508,10 @@ function promoRenderCommon(){
       document.getElementById("pcSave").addEventListener("click", function(){
         var body = {token: localStorage.getItem("dumToken"), ym: ym, id: PROMO_CEDIT ? PROMO_CEDIT.id : null,
           name: document.getElementById("pcName").value.trim(), items: chips, intensity: document.getElementById("pcInt").value.trim(),
-          round: document.getElementById("pcRd").value, note: document.getElementById("pcNote").value};
+          round: document.getElementById("pcRd").value, note: document.getElementById("pcNote").value,
+          from: document.getElementById("pcFrom").value, to: document.getElementById("pcTo").value};
         if (!body.name){ alert("행사명을 입력해주세요"); return; }
+        if (body.round === "custom" && (!body.from || !body.to || body.from > body.to)){ alert("기간 시작일과 끝일을 확인해주세요"); return; }
         if (!chips.length){ alert("품목을 하나 이상 골라주세요"); return; }
         if (!body.intensity){ alert("강도를 입력해주세요 (예: 5+1, 대리점당 10개)"); return; }
         var btn = this; btn.disabled = true;
